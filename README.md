@@ -24,6 +24,10 @@ An honest review and edit of one chapter (pasted, imported or taken from History
 - The original is always kept. A chapter from History is replaced only when you press "Use this version in my story", and it can be put back.
 - Each chapter takes three requests, plus one per extra 2,500 words. A stopped review can be continued.
 
+### Listen
+
+"Listen" reads a chapter aloud with the voices of the browser or device (free, no request to the writer model). The paragraph being read is highlighted; click another to jump there. Speed goes from 0.8× to 2×. "Mark to fix" keeps a passage with the story, and the marked list can be copied. It also reads the edited chapter in Truth Mode.
+
 ## How it works
 
 - `public/` holds the website: `index.html` is the app and `shim.js` connects it to the server.

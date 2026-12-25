@@ -204,6 +204,12 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
 .revscore{font-family:var(--mono);font-weight:500}.revscore.low{color:#B4442A}
 #openNow{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:0 0 18px}#openNow[hidden]{display:none}
 #openNow b{display:block;font-size:17px;line-height:1.25;margin:4px 0}#openNow .note{margin:0 0 10px}
+/* the reader's voice */
+#ear{position:fixed;inset:auto 0 0;z-index:20;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;box-shadow:0 -6px 20px rgb(0 0 0/.12)}#ear[hidden]{display:none}
+#earWhat{flex:1 1 100%;text-align:center;font-size:14px;margin:0}#ear .btn{min-height:40px;flex:none;width:auto}#earPlay{min-width:84px}#ear select{width:auto;max-width:190px;min-height:40px;padding:6px 8px;font-size:14px}
+body.listening{padding-bottom:210px}@media(max-width:900px){body.listening .statusbar{position:static}}
+.prose p.reading{background:var(--brass-soft);box-shadow:0 0 0 6px var(--brass-soft);border-radius:2px}.prose p.marked{text-decoration:underline wavy var(--flag-ink) 1px;text-underline-offset:4px}
+body.listening #prose .chapter>p{cursor:pointer}.prose .chead .btn{margin-top:4px;font-family:var(--display);user-select:none}
 /* Truth Mode takes over the page on the right */
 main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{display:none}
 #truthOut{max-width:66ch;margin:0 auto;font-size:15px;line-height:1.55}
@@ -446,6 +452,7 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
         <button class="btn small" id="rest" type="button" hidden>Write all remaining</button>
         <button class="btn small" id="clean" type="button" hidden>Clean flagged phrases</button>
         <button class="btn small" id="again" type="button" hidden>Rewrite last chapter</button>
+        <button class="btn small" id="listen" type="button" hidden>Listen</button>
         <button class="btn small" id="copy" type="button">Copy with layout</button>
         <button class="btn small" id="dlDocx" type="button" hidden>Download Word (.docx)</button>
         <button class="btn small" id="dl" type="button" hidden>Download web page</button>
@@ -524,6 +531,17 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
   </main>
 </div>
 
+<div id="ear" role="region" aria-label="Reader" hidden>
+  <p id="earWhat"></p>
+  <button type="button" class="btn small" id="earBack" aria-label="Previous paragraph">Back</button>
+  <button type="button" class="btn small primary" id="earPlay">Pause</button>
+  <button type="button" class="btn small" id="earFwd" aria-label="Next paragraph">Next</button>
+  <select id="earRate" aria-label="Speed"><option value="0.8">0.8×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>
+  <select id="earVoice" aria-label="Voice"></select>
+  <button type="button" class="btn small" id="earMark">Mark to fix</button>
+  <button type="button" class="btn small" id="earMarks" hidden></button>
+  <button type="button" class="btn small" id="earClose">Close</button>
+</div>
 <script>
 (() => {
 const $ = id => document.getElementById(id);
@@ -1086,7 +1104,7 @@ let db = null, uid = null;
 let history = [];   // project objects; chapter text may be unloaded (loaded:false)
 const writeChains = new Map();
 function queued(path, fn){ const prev = writeChains.get(path) || Promise.resolve(); const next = prev.catch(()=>{}).then(fn); writeChains.set(path, next); return next; }
-const metaOf = p => ({ kind:"project", id:p.id, import:!!p.import, settings:p.settings, plan:p.plan, cover:p.cover||null, imgPrompt:p.imgPrompt||null, publish:p.publish||null, gn:p.gn||null, review:p.review||null, hasImg:!!p.coverImg,
+const metaOf = p => ({ kind:"project", id:p.id, import:!!p.import, settings:p.settings, plan:p.plan, cover:p.cover||null, imgPrompt:p.imgPrompt||null, publish:p.publish||null, gn:p.gn||null, review:p.review||null, marks:p.marks||[], hasImg:!!p.coverImg,
   parts:p.parts.map(x=>x?({done:!!x.done,segDone:x.segDone||0,recap:x.recap||"",open:x.open||[],answered:x.answered||[],polished:!!x.polished,words:partWords(x)}):null), created:p.created, updated:p.updated });
 function lsSave(){
   try{
@@ -1141,7 +1159,7 @@ async function storeDelete(p){
   try{ await Promise.all(jobs); }catch{}
 }
 function fromMeta(m){
-  return { id:m.id, import:!!m.import, settings:m.settings, plan:m.plan, cover:m.cover?sanitizeCover(m.cover):null, imgPrompt:m.imgPrompt||null, publish:m.publish||null, gn:m.gn||null, review:m.review||null, hasImg:!!m.hasImg, coverImg:null,
+  return { id:m.id, import:!!m.import, settings:m.settings, plan:m.plan, cover:m.cover?sanitizeCover(m.cover):null, imgPrompt:m.imgPrompt||null, publish:m.publish||null, gn:m.gn||null, review:m.review||null, marks:Array.isArray(m.marks)?m.marks:[], hasImg:!!m.hasImg, coverImg:null,
     parts:(m.parts||[]).map(x=>x?({...x, text:undefined}):null), created:m.created||0, updated:m.updated||0, loaded:false };
 }
 function readLocal(){
@@ -1218,7 +1236,7 @@ $("planBody").addEventListener("click", e=>{
 
 function chapterSectionHtml(p, i, streaming){
   const part = p.parts[i], ch = p.plan?.chapters?.[i] || {};
-  const head = `<header class="chead"><span class="num">${escHtml(chapterLabel(p,i))}</span>${ch.title?`<span class="ttl">${escHtml(ch.title)}</span>`:""}</header>`;
+  const head = `<header class="chead"><span class="num">${escHtml(chapterLabel(p,i))}</span>${ch.title?`<span class="ttl">${escHtml(ch.title)}</span>`:""}${part?.done && !streaming ? `<button type="button" class="btn small" data-listen="${i}">Listen</button>` : ""}</header>`;
   const body = part?.text ? parasHtml(part.text, !streaming) : `<p class="waiting">${fr(p)?"En cours d'écriture…":"Writing…"}</p>`;
   return head + body;
 }
@@ -1274,6 +1292,7 @@ function render(p){
   $("prose").innerHTML = p.parts.map((x,i)=> x && (x.text || !p.import) ? `<section class="chapter" id="ch-${i}">${chapterSectionHtml(p,i,false)}</section>` : "").join("");
   $("theend").hidden = !isComplete(p);
   $("theend").textContent = endLabel(p);
+  paintMarks(p); earSync();
   renderPublish(p);
   renderReview(p);
   updateTools();
@@ -1307,7 +1326,7 @@ function updateTools(){
   $("again").hidden = busy || !has || p.example;
   $("again").textContent = isMulti(p) ? "Rewrite last chapter" : "Rewrite story";
   $("dl").hidden = $("dlDocx").hidden = busy || !has || !downloads;
-  $("copy").hidden = busy || !has;
+  $("copy").hidden = busy || !has; $("listen").hidden = !has;
   ["next","rest","clean","again"].forEach(id=>$(id).disabled = !canWork);
   $("go").disabled = busy || !sample || !settingsValid();
   $("tmGo").disabled = busy || !sample; $("tmPick").disabled = busy;
@@ -1363,6 +1382,7 @@ $("hlist").addEventListener("click", async e=>{
 });
 function showTab(which){
   for(const x of ["write","import","truth","hist"]){ $("tab-"+x).setAttribute("aria-selected", String(x===which)); $("pane-"+x).hidden = x!==which; }
+  if(ear.on && (which==="truth")!==(ear.src==="truth")) earClose();
   document.querySelector("main.page").classList.toggle("truth", which==="truth");
   if(which==="truth"){ fillTruthPick(); renderTruth(); }
 }
@@ -2917,19 +2937,20 @@ function renderTruth(){
   }
   if(f){
     const src = r.source && history.find(p=>p.id===r.source.pid);
-    H.push(`<section><h3>2. Edited chapter</h3><div class="kitrow"><button type="button" class="btn small" data-tm="copy">Copy chapter</button>${downloads?`<button type="button" class="btn small" data-tm="docx">Download Word (.docx)</button>`:""}<button type="button" class="btn small" data-tm="swap" aria-pressed="${!!r.showOriginal}">${r.showOriginal?"Show the edit":"Show my original"}</button>${src?`<button type="button" class="btn small" data-tm="apply"${busy?" disabled":""}>${r.applied?"Put my original back":"Use this version in my story"}</button>`:""}</div>
+    H.push(`<section><h3>2. Edited chapter</h3><div class="kitrow"><button type="button" class="btn small" data-tm="listen">Listen</button><button type="button" class="btn small" data-tm="copy">Copy chapter</button>${downloads?`<button type="button" class="btn small" data-tm="docx">Download Word (.docx)</button>`:""}<button type="button" class="btn small" data-tm="swap" aria-pressed="${!!r.showOriginal}">${r.showOriginal?"Show the edit":"Show my original"}</button>${src?`<button type="button" class="btn small" data-tm="apply"${busy?" disabled":""}>${r.applied?"Put my original back":"Use this version in my story"}</button>`:""}</div>
       ${r.showOriginal?`<p class="note">This is your original.</p>`:""}<article class="prose tmprose"><div class="chapter">${r.heading?`<header class="chead"><span class="ttl">${escHtml(r.heading)}</span></header>`:""}${parasHtml(r.showOriginal?r.original:r.edited)}</div></article></section>`);
   }
   if(r.report) H.push(`<section><h3>3. What changed</h3>${r.report.altered.length?`<div class="tmwarn"><b>Check these story details</b>${list(r.report.altered)}</div>`:""}${TRUTH_CHANGES.map(([k,l])=>`<h4>${l}</h4>${list(r.report.changes[k],"No change.")}`).join("")}</section>`);
   if(v) H.push(`<section><h3>4. Continuity and questions for you</h3><h4>Continuity problems</h4>${list(v.continuity,r.context?"None found.":"None found inside this chapter. Earlier chapters were not given.")}<h4>Questions only you can answer</h4>${list(v.questions,"None.")}</section>`);
   if(f) H.push(`<section><h3>5. Word count and platform readiness</h3><p><b>${fmtN(f.b)} words</b> (your original: ${fmtN(f.a)})</p><ul>${f.notes.map(([k,t])=>`<li class="${k}">${escHtml(t)}</li>`).join("")}</ul>${v.platform.length?`<h4>Platform rules to check</h4>${list(v.platform)}`:r.platform?"":`<p class="note">No platform rules were given, so none were checked.</p>`}<p class="note">Truth Mode points out repeated and generic wording. It can't guarantee that a text is free of plagiarism.</p><p><button type="button" class="btn small" data-tm="report">Copy the full report</button></p></section>`);
-  box.innerHTML = H.join("");
+  box.innerHTML = H.join(""); if(ear.on && ear.src==="truth") earSync();
 }
 $("truthOut").addEventListener("click", async e=>{
   const b = e.target.closest("button[data-tm]"), r = truth; if(!b || !r) return;
   const act = b.dataset.tm;
   if(act==="continue") return void runTruth(r);
-  if(act==="swap"){ r.showOriginal = !r.showOriginal; renderTruth(); return; }
+  if(act==="listen") return earOpen("truth", r);
+  if(act==="swap"){ if(ear.src==="truth") earClose(); r.showOriginal = !r.showOriginal; renderTruth(); return; }
   if(act==="copy" || act==="report"){
     try{ await navigator.clipboard.writeText(act==="copy" ? truthPlain(r) : truthReportText(r)); setStatus(act==="copy" ? "Edited chapter copied" : "Report copied"); }
     catch{ setStatus("Copying isn't allowed here. Select the text and copy it, or download the Word file.","err"); }
@@ -2968,6 +2989,130 @@ $("tmList").addEventListener("click", e=>{
   truth = r; renderTruth(); setStatus("Ready"); setProgress(null);
   if(matchMedia("(max-width:900px)").matches) document.querySelector("main.page").scrollIntoView({block:"start"});
 });
+
+/* ---------- listen: reads chapters aloud with the device's own voices (free, nothing is sent to the writer model) ---------- */
+const LISTEN_LS = "twistwell.listen.v1";
+const synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
+const ear = { on:false, playing:false, src:"book", p:null, r:null, ch:0, list:[], n:0, bit:0, bits:[], token:0, utter:null, timer:0, rate:1.25, voice:"" };
+try{ const x = JSON.parse(localStorage.getItem(LISTEN_LS)||"{}"); if(Number(x.rate)>=.5 && Number(x.rate)<=3) ear.rate = Number(x.rate); if(typeof x.voice==="string") ear.voice = x.voice; }catch{}
+const earSave = () => { try{ localStorage.setItem(LISTEN_LS, JSON.stringify({rate:ear.rate, voice:ear.voice})); }catch{} };
+const earCode = () => ear.src==="truth" ? langOf({lang:truthLang(ear.r)}).code : L(ear.p).code;
+
+// Short stretches: some browsers stop in the middle of a long one, and pausing goes back to the start of the stretch.
+function speechBits(text){
+  const out = []; let cur = "";
+  for(const w of String(text).split(/\s+/).filter(Boolean)){
+    cur += (cur ? " " : "") + w;
+    const stop = /[.!?…:]["”’)]*$/.test(w) && !/^["“(]*(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|No)\.$/.test(w);
+    if((stop && cur.length > 60) || (cur.length > 180 && /[,;—]["”’)]*$/.test(w)) || cur.length > 230){ out.push(cur); cur = ""; }
+  }
+  if(cur) out.push(cur);
+  return out;
+}
+function earVoices(){
+  const code = earCode().slice(0,2).toLowerCase();
+  const score = v => (/natural|premium|enhanced|neural/i.test(v.name)?4:0) + (/google|samantha|daniel|aaron|ava/i.test(v.name)?2:0) + (v.default?1:0);
+  return (synth?.getVoices()||[]).filter(v=>v.lang.toLowerCase().replace("_","-").startsWith(code)).sort((a,b)=>score(b)-score(a));
+}
+function fillVoices(){
+  if(!ear.on) return;
+  const vs = earVoices(), el = $("earVoice");
+  el.innerHTML = vs.map(v=>`<option value="${escHtml(v.voiceURI)}">${escHtml(v.name.replace(/^Microsoft |^Google /,""))} (${escHtml(v.lang)})</option>`).join("") || `<option value="">Device voice</option>`;
+  if(vs.some(v=>v.voiceURI===ear.voice)) el.value = ear.voice;
+}
+if(synth?.addEventListener) synth.addEventListener("voiceschanged", fillVoices); else if(synth) synth.onvoiceschanged = fillVoices;
+
+const earBox = () => ear.src==="truth" ? document.querySelector("#truthOut .tmprose .chapter") : $("ch-"+ear.ch);
+const earEls = () => [...(earBox()?.children||[])].filter(x=>x.tagName==="P");
+function earPaint(scroll){
+  document.querySelectorAll("p.reading").forEach(x=>x.classList.remove("reading"));
+  if(!ear.on) return;
+  const el = earEls()[ear.n]; if(!el || !el.offsetParent) return;
+  el.classList.add("reading");
+  if(scroll){ const b = el.getBoundingClientRect(); const bar = document.querySelector(".statusbar"), top = getComputedStyle(bar).position==="sticky" ? bar.offsetHeight : 0;
+    if(b.top < top+10 || b.bottom > innerHeight-$("ear").offsetHeight-10) el.scrollIntoView({block:"center", behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"}); }
+}
+function earInfo(){
+  if(!ear.on) return;
+  const left = ear.list.slice(ear.n).reduce((a,x)=>a+words(x),0), min = left/(165*ear.rate);
+  $("earWhat").textContent = `${ear.src==="truth" ? (ear.r.heading||"Edited chapter") : `${chapterLabel(ear.p,ear.ch)}${ear.p.plan?.chapters?.[ear.ch]?.title?`: ${ear.p.plan.chapters[ear.ch].title}`:""}`} · ${min<1?"under 1 min":`${Math.round(min)} min`} left`;
+  $("earPlay").textContent = ear.playing ? "Pause" : "Play";
+  $("earMark").hidden = ear.src==="truth";
+  if(ear.src==="book"){ const m = ear.p.marks||[]; $("earMark").textContent = isMarked(ear.p, ear.ch, ear.list[ear.n]) ? "Unmark" : "Mark to fix";
+    $("earMarks").hidden = !m.length; $("earMarks").textContent = `Copy ${m.length} marked`; } else $("earMarks").hidden = true;
+}
+function earHush(){ ear.token++; clearTimeout(ear.timer); if(synth && (synth.speaking || synth.pending || synth.paused)){ synth.cancel(); return true; } return false; }
+function earSay(){
+  const hushed = earHush(), my = ear.token;
+  earPaint(true); earInfo();
+  if(!ear.playing) return;
+  if(ear.n >= ear.list.length) return earNextChapter();
+  const text = ear.list[ear.n];
+  if(text==="* * *"){ ear.timer = setTimeout(()=>{ if(my===ear.token){ ear.n++; ear.bit = 0; earSay(); } }, 700); return; }
+  ear.bits = speechBits(text);
+  if(ear.bit >= ear.bits.length){ ear.n++; ear.bit = 0; return earSay(); }
+  const u = new SpeechSynthesisUtterance(ear.bits[ear.bit]); ear.utter = u;   // kept, or some browsers drop it before it ends
+  const v = earVoices().find(x=>x.voiceURI===$("earVoice").value); if(v) u.voice = v;
+  u.lang = v?.lang || earCode(); u.rate = ear.rate;
+  u.onstart = () => { if(my===ear.token) clearTimeout(ear.timer); };
+  u.onend = () => { if(my!==ear.token) return; if(++ear.bit >= ear.bits.length){ ear.n++; ear.bit = 0; } earSay(); };
+  u.onerror = () => { if(my===ear.token) earFail(); };
+  ear.timer = setTimeout(()=>{ if(my===ear.token) earFail(); }, 8000);
+  if(hushed) setTimeout(()=>{ if(my===ear.token) synth.speak(u); }, 60);
+  else synth.speak(u);   // straight away: iPhones only allow the first one inside the tap
+}
+function earFail(){ ear.playing = false; earHush(); earInfo(); $("earWhat").textContent = "No voice answered on this device. Try another voice, or open this page in Chrome, Edge or Safari."; }
+function earNextChapter(){
+  if(ear.src==="book"){
+    const next = ear.p.parts.findIndex((x,i)=>i>ear.ch && x?.done && x.text);
+    if(next>0){ earLoad(next); return earSay(); }
+  }
+  ear.playing = false; ear.n = Math.max(0, ear.list.length-1); ear.bit = 0; earPaint(false); earInfo();
+  $("earWhat").textContent = "Finished. Nothing more to read.";
+}
+function earLoad(ch){ ear.ch = ch; ear.n = 0; ear.bit = 0; ear.list = paraList(ear.src==="truth" ? (ear.r.showOriginal ? ear.r.original : ear.r.edited) : ear.p.parts[ch].text); }
+function earOpen(src, obj, ch=0, n=0){
+  if(!synth){ setStatus("This app has no reading voice. Open this page in Chrome, Edge or Safari to listen.","err"); return; }
+  earHush(); ear.on = ear.playing = true; ear.src = src; ear.p = src==="book" ? obj : null; ear.r = src==="truth" ? obj : null;
+  earLoad(ch); ear.n = n; $("ear").hidden = false; document.body.classList.add("listening");
+  fillVoices(); $("earRate").value = String(ear.rate); earSay();
+}
+function earClose(){ ear.on = ear.playing = false; earHush(); $("ear").hidden = true; document.body.classList.remove("listening"); earPaint(); }
+const earMove = d => { ear.n = Math.min(ear.list.length-1, Math.max(0, ear.n+d)); if(ear.list[ear.n]==="* * *") ear.n = Math.max(0, ear.n+Math.sign(d)); ear.bit = 0; earSay(); };
+// after the page redraws: stop if another story is showing, otherwise find the place again
+function earSync(){
+  if(!ear.on) return;
+  if(ear.src==="book" ? current!==ear.p || !ear.p.parts[ear.ch]?.text : truth!==ear.r) return earClose();
+  earPaint(false); earInfo();
+}
+
+/* passages marked while listening, kept with the story */
+const isMarked = (p, ch, text) => (p.marks||[]).some(m=>m.ch===ch && m.text===text);
+function paintMarks(p){ if(p.marks?.length) p.parts.forEach((x,i)=>{ if(!x?.text) return; const els = [...($("ch-"+i)?.children||[])].filter(y=>y.tagName==="P"); paraList(x.text).forEach((t,n)=>els[n]?.classList.toggle("marked", isMarked(p,i,t))); }); }
+$("earMark").addEventListener("click", ()=>{
+  const p = ear.p, ch = ear.ch, text = ear.list[ear.n]; if(!p || !text || text==="* * *") return;
+  p.marks = isMarked(p,ch,text) ? p.marks.filter(m=>!(m.ch===ch && m.text===text)) : [...(p.marks||[]), {ch, text}].slice(-200);
+  earEls()[ear.n]?.classList.toggle("marked", isMarked(p,ch,text)); storeSave(p); earInfo();
+});
+$("earMarks").addEventListener("click", async ()=>{
+  const p = ear.p, m = [...(p?.marks||[])].sort((a,b)=>a.ch-b.ch);
+  try{ await navigator.clipboard.writeText(`${p.plan?.title||"Story"}: passages to fix\n\n` + m.map(x=>`${chapterLabel(p,x.ch)}:\n${x.text}`).join("\n\n")); setStatus("Marked passages copied"); $("earMarks").textContent = "Copied"; }
+  catch{ setStatus("Copying isn't allowed here. The marked passages are underlined in the text.","err"); }
+});
+$("earPlay").addEventListener("click", ()=>{ ear.playing = !ear.playing; if(ear.playing) earSay(); else { earHush(); earInfo(); } });
+$("earBack").addEventListener("click", ()=>earMove(-1));
+$("earFwd").addEventListener("click", ()=>earMove(1));
+$("earClose").addEventListener("click", earClose);
+$("earRate").addEventListener("change", ()=>{ ear.rate = Number($("earRate").value); earSave(); earSay(); });
+$("earVoice").addEventListener("change", ()=>{ ear.voice = $("earVoice").value; earSave(); earSay(); });
+$("listen").addEventListener("click", ()=>{ const i = current.parts.findIndex(x=>x?.text); if(i>=0) earOpen("book", current, i); });
+$("prose").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-listen]"); if(b) return earOpen("book", current, Number(b.dataset.listen));
+  if(!ear.on || ear.src!=="book" || String(getSelection())) return;
+  const el = e.target.closest(".chapter>p"), sec = el?.closest(".chapter"); if(!sec) return;
+  earOpen("book", current, Number(sec.id.slice(3)), [...sec.children].filter(x=>x.tagName==="P").indexOf(el));
+});
+addEventListener("pagehide", ()=>synth?.cancel());
 
 /* ---------- boot ---------- */
 updateCalc(); render(EXAMPLE);
