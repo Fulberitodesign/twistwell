@@ -41,8 +41,8 @@ header.brand{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;g
 
 .label{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 aside{display:flex;flex-direction:column;gap:22px;min-width:0}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
-.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 4px;font:inherit;font-size:15px;font-weight:500;color:var(--muted);cursor:pointer;margin-bottom:-1px}
+.tabs{display:grid;grid-template-columns:auto auto auto auto;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 3px;font:inherit;font-size:14px;font-weight:500;color:var(--muted);cursor:pointer;margin-bottom:-1px;white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
 .tabs .count{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:4px}
 form{display:flex;flex-direction:column;gap:16px}
@@ -185,7 +185,7 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
 .prose .chead .num{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--brass)}
 .prose .chead .ttl{font-family:var(--prose);font-weight:600;font-size:clamp(22px,3vw,28px);line-height:1.15;text-wrap:balance}
 .prose .chapter > p:first-of-type::first-letter{float:left;font-weight:600;font-size:3.3em;line-height:.82;padding:.06em .08em 0 0;color:var(--accent)}
-.prose .break{text-align:center;color:var(--muted);letter-spacing:.6em;margin:1.2em 0;text-indent:0}
+.prose .break{text-align:center;color:var(--muted);letter-spacing:.2em;margin:1.2em 0;text-indent:0}
 .prose mark{background:var(--flag);color:var(--flag-ink);border-radius:2px;padding:0 1px}
 .prose .caret{display:inline-block;width:.5em;height:1em;background:var(--brass);vertical-align:-.12em;margin-left:2px}
 .prose .waiting{font-family:var(--prose);font-style:italic;color:var(--muted);text-align:center;text-indent:0}
@@ -202,6 +202,18 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
 .pubrow .hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin:-2px 0 2px}
 .pubhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .revscore{font-family:var(--mono);font-weight:500}.revscore.low{color:#B4442A}
+/* Truth Mode takes over the page on the right */
+main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{display:none}
+#truthOut{max-width:66ch;margin:0 auto;font-size:15px;line-height:1.55}
+#truthOut section{border-top:1px solid var(--line);padding-top:22px;margin-top:28px}
+#truthOut h2{font-family:var(--prose);font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0 0 12px;text-wrap:balance}
+#truthOut h3{font-size:19px;margin:0 0 12px}#truthOut h4{font-size:14px;margin:16px 0 4px}
+#truthOut p{margin:0 0 12px}#truthOut ul{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+#truthOut li.warn{color:var(--flag-ink)}
+#truthOut .tmwarn{background:var(--flag);color:var(--flag-ink);border-radius:6px;padding:12px 14px}
+#truthOut .tmprose{border-top:0;padding-top:16px;margin-top:0}#truthOut .tmprose p{margin:0 0 1em;text-indent:0}
+#truthOut .tmempty{text-align:center;padding:40px 0;color:var(--muted);font-family:var(--prose);font-size:18px}#truthOut .tmempty h2{color:var(--ink)}
+#tmList li{grid-template-columns:minmax(0,1fr) auto}
 .theend{text-align:center;font-family:var(--mono);font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--muted);margin:56px 0 8px}
 </style>
 
@@ -217,6 +229,7 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tab-write" aria-selected="true" aria-controls="pane-write">New</button>
       <button type="button" role="tab" id="tab-import" aria-selected="false" aria-controls="pane-import">Make it mine</button>
+      <button type="button" role="tab" id="tab-truth" aria-selected="false" aria-controls="pane-truth">Truth Mode</button>
       <button type="button" role="tab" id="tab-hist" aria-selected="false" aria-controls="pane-hist">History<span class="count" id="hcount"></span></button>
     </div>
 
@@ -362,6 +375,47 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
     </form>
     </div>
 
+    <div id="pane-truth" role="tabpanel" aria-labelledby="tab-truth" hidden>
+    <form id="ft" novalidate>
+      <fieldset>
+        <p class="note">An honest review of one chapter, then a complete edit. The edit must leave your plot, characters, names and relationships alone, and you get a warning if something slips.</p>
+        <div class="field">
+          <label class="label" for="tmPick">Chapter from</label>
+          <select id="tmPick"><option value="">Paste or import a chapter</option></select>
+        </div>
+        <div class="field">
+          <div class="premise-head">
+            <label class="label" for="tmText">The chapter</label>
+            <label class="upload">Import a file<input type="file" id="tmFile" accept=".txt,.md,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+          </div>
+          <textarea id="tmText" class="big" placeholder="Paste one chapter here, with its heading if it has one."></textarea>
+          <p class="calc" id="tmCount">One chapter at a time, up to 10,000 words.</p>
+        </div>
+        <div class="field">
+          <label class="label" for="tmContext">Earlier chapters (optional)</label>
+          <textarea id="tmContext" placeholder="A short summary: names, ages, places, what has happened. It is used to check continuity."></textarea>
+        </div>
+        <div class="field">
+          <label class="label" for="tmPlatform">Platform and its rules (optional)</label>
+          <input type="text" id="tmPlatform" placeholder="GoodNovel: no explicit scenes" autocomplete="off">
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label class="label" for="tmMin">Minimum words</label>
+            <input type="number" id="tmMin" min="0" step="100" placeholder="None" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label class="label" for="tmTier">Quality</label>
+            <select id="tmTier"><option value="default" selected>Standard</option><option value="complex">Best (slower)</option></select>
+          </div>
+        </div>
+      </fieldset>
+      <div class="actions"><button class="btn primary" id="tmGo" type="submit">Review and edit</button></div>
+      <p class="note" id="tmSaved" aria-live="polite"></p>
+    </form>
+    <div id="tmPast" hidden><span class="label">Past reviews</span><ul class="hlist" id="tmList"></ul></div>
+    </div>
+
     <div id="pane-hist" role="tabpanel" aria-labelledby="tab-hist" class="history" hidden>
       <input type="search" id="hsearch" placeholder="Search titles, premises, genres" aria-label="Search history">
       <div class="hfilters" id="hfilters">
@@ -392,6 +446,7 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
       </div>
     </div>
 
+    <div id="truthOut"></div>
     <div class="book">
       <section class="titlepage">
         <div class="cover" id="coverBox">
@@ -726,9 +781,11 @@ const AUTHOR = "FAVFIDEL";
 const BYLINE = `A Novel By ${AUTHOR}`;
 const kindLabel = p => BYLINE;
 function cleanModelText(t){
-  return String(t||"").replace(/^\s*#+\s.*$/gm,"").replace(/\*\*(.+?)\*\*/g,"$1")
+  return String(t||"").replace(/^\s*#+\s.*$/gm,"").replace(/\*\*(.+?)\*\*/g,"$1").replace(/(?<!\*)\*([^*\s][^*\n]*)\*(?!\*)/g,"$1")
     .replace(/^\s*(?:\*\s*\*\s*\*|\*{3,}|#{3,}|-{3,}|⁂)\s*$/gm,"* * *").trim();
 }
+const SCENE_MARK = "---";   // how a scene break looks to readers; inside the app it stays "* * *"
+const sceneMarks = text => paraList(text).map(x=>x==="* * *" ? SCENE_MARK : x).join("\n\n");
 const paraList = text => cleanModelText(text).split(/\n+/).map(s=>s.trim()).filter(Boolean);
 const CJK_PER_WORD = 1.6;   // characters of Chinese or Japanese per English word
 const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/g, CJK_PUNCT = /[\u3000-\u303f\uff00-\uffef]/g;
@@ -751,7 +808,7 @@ const slugOf = p => (p.plan?.title||"story").toLowerCase().normalize("NFD").repl
 
 function parasHtml(text, highlight){
   return paraList(text).map(p=>{
-    if(p==="* * *") return `<p class="break" aria-label="Scene break">* * *</p>`;
+    if(p==="* * *") return `<p class="break" aria-label="Scene break">${SCENE_MARK}</p>`;
     let h = escHtml(p);
     if(highlight) h = h.replace(FLAG_RE, m=>`<mark>${m}</mark>`);
     return `<p>${h}</p>`;
@@ -1246,6 +1303,7 @@ function updateTools(){
   $("copy").hidden = busy || !has;
   ["next","rest","clean","again"].forEach(id=>$(id).disabled = !canWork);
   $("go").disabled = busy || !sample || !settingsValid();
+  $("tmGo").disabled = busy || !sample; $("tmPick").disabled = busy;
   $("seed").disabled = busy; $("ideasBtn").disabled = busy || !sample;
 }
 
@@ -1297,12 +1355,11 @@ $("hlist").addEventListener("click", async e=>{
   if(matchMedia("(max-width:900px)").matches) document.querySelector("main.page").scrollIntoView({block:"start"});
 });
 function showTab(which){
-  for(const t of ["write","import","hist"]){ $("tab-"+t).setAttribute("aria-selected", String(t===which)); $("pane-"+t).hidden = t!==which; }
-  return;
-  const hist = which==="hist";
-  $("tab-write").setAttribute("aria-selected", String(!hist)); $("tab-hist").setAttribute("aria-selected", String(hist));
-  $("pane-write").hidden = hist; $("pane-hist").hidden = !hist;
+  for(const x of ["write","import","truth","hist"]){ $("tab-"+x).setAttribute("aria-selected", String(x===which)); $("pane-"+x).hidden = x!==which; }
+  document.querySelector("main.page").classList.toggle("truth", which==="truth");
+  if(which==="truth"){ fillTruthPick(); renderTruth(); }
 }
+$("tab-truth").addEventListener("click", ()=>showTab("truth"));
 $("tab-write").addEventListener("click", ()=>showTab("write"));
 $("tab-hist").addEventListener("click", ()=>showTab("hist"));
 $("tab-import").addEventListener("click", ()=>showTab("import"));
@@ -2398,7 +2455,7 @@ function manuscriptText(p){
   const plan = p.plan||{}, L = [];
   L.push(kindLabel(p).toUpperCase(), "", plan.title||"Untitled", "", plan.logline||"", "", "");
   if(isMulti(p)){ L.push(langOf(p.settings).contents.toUpperCase(),""); plan.chapters.forEach((c,i)=>L.push(`${chapterLabel(p,i)}: ${c.title}`)); L.push("",""); }
-  p.parts.forEach((x,i)=>{ if(!x?.text) return; L.push(chapterLabel(p,i).toUpperCase(), plan.chapters?.[i]?.title||"", ""); L.push(paraList(x.text).join("\n\n"), "", ""); });
+  p.parts.forEach((x,i)=>{ if(!x?.text) return; L.push(chapterLabel(p,i).toUpperCase(), plan.chapters?.[i]?.title||"", ""); L.push(sceneMarks(x.text), "", ""); });
   if(isComplete(p)) L.push(endLabel(p).toUpperCase());
   return L.join("\n");
 }
@@ -2421,7 +2478,7 @@ function richHtml(p, img){
     out.push(`<h2 style="${F}text-align:center;font-size:20pt;font-weight:bold;margin:0 0 24pt">${escHtml(plan.chapters?.[i]?.title||"")}</h2>`);
     let first = true;
     for(const para of paraList(x.text)){
-      if(para==="* * *"){ out.push(`<p style="${F}text-align:center;font-size:12pt;margin:12pt 0">*&nbsp;&nbsp;*&nbsp;&nbsp;*</p>`); first = true; continue; }
+      if(para==="* * *"){ out.push(`<p style="${F}text-align:center;font-size:12pt;margin:12pt 0">${SCENE_MARK}</p>`); first = true; continue; }
       out.push(`<p style="${F}font-size:12pt;line-height:1.6;margin:0;text-align:justify;text-indent:${first?"0":"0.3in"}">${escHtml(para)}</p>`);
       first = false;
     }
@@ -2467,11 +2524,12 @@ function zip(files){
   return new Blob([...chunks, ...central, new Uint8Array(e.buffer)], {type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
 }
 const xe = s => String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const docxPara = (style, text, extra="") => `<w:p><w:pPr><w:pStyle w:val="${style}"/>${extra}</w:pPr><w:r><w:t xml:space="preserve">${xe(text)}</w:t></w:r></w:p>`;
 async function buildDocx(p){
   const plan = p.plan||{}, imgUrl = coverJpeg();
   let imgBytes = null;
   if(imgUrl){ const b = atob(imgUrl.split(",")[1]); imgBytes = new Uint8Array(b.length); for(let i=0;i<b.length;i++) imgBytes[i]=b.charCodeAt(i); }
-  const para = (style, text, extra="") => `<w:p><w:pPr><w:pStyle w:val="${style}"/>${extra}</w:pPr><w:r><w:t xml:space="preserve">${xe(text)}</w:t></w:r></w:p>`;
+  const para = docxPara;
   const pageBreak = `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
   const body = [];
   if(imgBytes){
@@ -2488,16 +2546,19 @@ async function buildDocx(p){
     body.push(para("Kicker", chapterLabel(p,i).toUpperCase(), `<w:pageBreakBefore/><w:spacing w:before="1440"/>`), para("Heading1", plan.chapters?.[i]?.title||""));
     let first = true;
     for(const t of paraList(x.text)){
-      if(t==="* * *"){ body.push(para("SceneBreak","*   *   *")); first = true; continue; }
+      if(t==="* * *"){ body.push(para("SceneBreak",SCENE_MARK)); first = true; continue; }
       body.push(para(first?"FirstParagraph":"Normal", t)); first = false;
     }
   });
   if(isComplete(p)) body.push(para("Kicker", endLabel(p).toUpperCase(), `<w:spacing w:before="720"/>`));
+  return packDocx(plan.title||"Untitled", body, imgBytes, L(p).code);
+}
+function packDocx(title, body, imgBytes, code){
   const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body.join("")}<w:sectPr><w:pgSz w:w="8640" w:h="12960"/><w:pgMar w:top="1080" w:right="1008" w:bottom="1080" w:left="1152" w:header="576" w:footer="576" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia" w:eastAsia="Georgia"/><w:sz w:val="23"/><w:lang w:val="${L(p).code}" w:eastAsia="${L(p).code}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="324" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia" w:eastAsia="Georgia"/><w:sz w:val="23"/><w:lang w:val="${code}" w:eastAsia="${code}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="324" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:firstLine="360"/><w:jc w:val="both"/></w:pPr></w:style>
 <w:style w:type="paragraph" w:styleId="FirstParagraph"><w:name w:val="First Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:firstLine="0"/></w:pPr></w:style>
 <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:ind w:firstLine="0"/><w:spacing w:before="120" w:after="240" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:b/><w:sz w:val="60"/></w:rPr></w:style>
@@ -2511,7 +2572,7 @@ async function buildDocx(p){
   const files = [
     {name:"[Content_Types].xml", data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`},
     {name:"_rels/.rels", data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`},
-    {name:"docProps/core.xml", data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xe(plan.title||"Untitled")}</dc:title></cp:coreProperties>`},
+    {name:"docProps/core.xml", data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${xe(title)}</dc:title></cp:coreProperties>`},
     {name:"word/_rels/document.xml.rels", data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${imgBytes?`<Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/cover.jpeg"/>`:""}</Relationships>`},
     {name:"word/document.xml", data:doc},
     {name:"word/styles.xml", data:styles}
@@ -2554,9 +2615,321 @@ $("dlCover").addEventListener("click", ()=>{
   }, "image/png");
 });
 
+/* ---------- Truth Mode: honest review and edit of one chapter, without touching the author's story ---------- */
+const TRUTH_MAX = 10000, TRUTH_SEG = 2500, TRUTH_LS = "twistwell.truth.v1";
+const TRUTH_CHECKS = [
+  ["plot","Plot clarity","Is it clear what happens, why, and what is at stake? Point to anything confusing or missing."],
+  ["characters","Characterisation","Are motives, choices and reactions clear? Do the characters remain consistent and believable?"],
+  ["continuity","Continuity and consistency","Names, ages, timelines, locations, relationships, objects and earlier events. Nothing may contradict what earlier chapters established."],
+  ["hook","Opening hook","Does the opening give a strong reason to continue through tension, curiosity, conflict or an intriguing situation?"],
+  ["ending","Chapter ending and cliffhanger","Does the ending create suspense, raise an important question, or give a reason to open the next chapter?"],
+  ["pacing","Pacing and tension","Do scenes move at the right speed? Name sections that drag, rush important moments or lose emotional tension."],
+  ["dialogue","Dialogue and character voice","Do conversations sound natural, suit each speaker and move the scene forward? Name repetition and awkward exchanges."],
+  ["description","Description, setting and emotion","Can readers picture the scene and understand the emotional stakes, without overloaded prose?"],
+  ["language","Language and readability","Grammar, spelling, punctuation, sentence structure, word choice, clarity and flow, in the author's own voice."],
+  ["originality","Originality and repetition","Repeated wording, recycled descriptions, unnecessary recaps and generic phrasing. This is not a plagiarism check: never claim the text is plagiarism-free."]
+];
+const TRUTH_CHANGES = [["plot","Plot clarity"],["characters","Characterisation"],["dialogue","Dialogue"],["pacing","Pacing"],["language","Language"],["formatting","Formatting"]];
+const TRUTH_LIMITS = `The author's story remains the author's story. Never change the plot, add characters, rename anyone, alter relationships, invent secrets or twists, or remove important events. Never pad the chapter to reach a word count.`;
+let truths = [], truth = null;
+
+// Clean paragraphs: one blank line between them, no stray symbols. Lines broken in the middle of a sentence are joined back.
+function tidyChapter(raw){
+  const lines = String(raw||"").replace(/\r\n?/g,"\n").replace(/\u00a0/g," ").split("\n").map(x=>x.replace(/[ \t]+/g," ").trim());
+  const out = []; let gap = true;
+  for(const ln of lines){
+    if(!ln){ gap = true; continue; }
+    if(/^(?:[*#~_=•·⁂◆♦★☆-]\s*){3,}$/.test(ln)){ if(out.length && out[out.length-1]!=="* * *") out.push("* * *"); gap = true; continue; }
+    const prev = out[out.length-1];
+    if(!gap && prev && prev!=="* * *" && !/[.!?…:"”’»)]$/.test(prev) && /^[a-z]/.test(ln)) out[out.length-1] = prev+" "+ln;
+    else out.push(ln);
+    gap = false;
+  }
+  if(out[out.length-1]==="* * *") out.pop();
+  return out.map(x=>x==="* * *" ? x : x.replace(/\*+/g,"").replace(/^#+\s*/,"").replace(/ {2,}/g," ").trim()).filter(Boolean).join("\n\n");
+}
+// The heading stays apart from the text, so the edit can't lose it.
+function splitHeading(raw){
+  const m = String(raw).match(/^\s*([^\n]+)\n?([\s\S]*)$/); if(!m) return {heading:"", body:String(raw)};
+  const line = m[1].replace(/^[#*\s]+|[#*\s]+$/g,""), isHead = line.length < 120 && !!headMatch(line) && (words(line) < 4 || !/[.,;!?]["”’»]?$/.test(line));   // "Part one of me wanted to run." is a sentence
+  return isHead ? { heading:line.replace(/\s+/g," "), body:m[2] } : { heading:"", body:String(raw) };
+}
+function truthContext(p, i){
+  const plan = p.plan || {}, L = [];
+  if(plan.characters?.length) L.push("Characters: " + plan.characters.map(c=>`${c.name}${c.role?` (${c.role})`:""}`).join("; "));
+  if(plan.setting) L.push("Setting: " + plan.setting);
+  for(let j=0;j<i;j++){ const x = p.parts[j]?.recap || plan.chapters?.[j]?.summary; if(x) L.push(`Chapter ${j+1}: ${x}`); }
+  return L.join("\n");
+}
+const truthLang = r => r.lang || "English";
+function truthReviewPrompt(r){
+  return `You are an honest, experienced fiction editor working in Truth Mode. Review this chapter for its author. Say plainly what works and what does not; a 10 is rare, and praise you can't back with a line from the text is useless.
+
+${TRUTH_LIMITS} If something is unclear or needs a bigger change, ask the author instead of deciding.
+
+${r.context ? `WHAT EARLIER CHAPTERS ESTABLISHED (from the author):\n${r.context}\n` : "No earlier chapters were given: judge continuity inside this chapter only, and say so in that check."}
+${r.platform ? `\nPLATFORM AND ITS RULES (from the author): ${r.platform}\n` : ""}
+CHAPTER${r.heading?` "${r.heading}"`:""}:
+"""${r.original}"""
+
+The ten checks:
+${TRUTH_CHECKS.map(([k,l,d])=>`- ${k} (${l}): ${d}`).join("\n")}
+
+Write every comment in French, and quote the chapter's own words when you point to a passage. Reply with only JSON:
+{"overall":"3 or 4 honest sentences: the chapter's real strength, its main weakness, and what matters most to fix",
+"checks":[${TRUTH_CHECKS.map(([k])=>`{"key":"${k}","score":6,"reason":"one or two sentences","fix":"the concrete fix, or empty"}`).join(",")}],
+"continuity":["each contradiction or doubtful fact, with the two passages that disagree"],
+"questions":["each unresolved point only the author can decide"],
+"platform":["${r.platform ? "each passage that may break the platform rules given above" : "leave this list empty: no rules were given"}"]}`;
+}
+function truthEditPrompt(r, k, K, chunk){
+  const tail = k>1 ? r.chunks[k-2].slice(-1500) : "";
+  return `You are the author's line editor, working in Truth Mode. Edit this chapter${K>1?` (part ${k} of ${K})`:""} and return it complete, in ${truthLang(r)}.${truthLang(r)==="English" ? " If the passage is in another language, translate it." : ""}
+
+${TRUTH_LIMITS}
+Keep every event, fact, name, clue and piece of information, in the same order, and the same narrator, person and tense. Keep the author's voice: improve their sentences, don't replace them with yours. Leave good passages alone. If something is contradictory or unclear, leave it as it is; it is reported to the author separately.
+
+What the review found:
+${(r.review?.checks||[]).filter(x=>x.fix && x.key!=="continuity").map(x=>`- ${TRUTH_CHECKS.find(c=>c[0]===x.key)?.[1]}: ${x.fix}`).join("\n") || "- Nothing specific."}
+Apply only the fixes that can be made without changing the story.
+
+Edit for:
+- Grammar, spelling, punctuation, word choice, clarity and flow.
+- Dialogue that sounds natural and suits each speaker, with no needless repetition.
+- Tension: tighten what drags, let important moments breathe. Strengthen useful details of place and feeling already in the scene, without overloading it.
+- Repeated wording, recycled descriptions, unnecessary recaps and generic phrases.
+${k===1 ? "- The opening: start on its strongest tension or question, using what is already there.\n" : ""}${k===K ? "- The ending: stop on its strongest moment. Don't invent a new cliffhanger.\n" : ""}
+Formatting:
+- Ordinary paragraphs of about 2 to 5 sentences, split where the thought or action changes. Never one sentence per line throughout; keep related actions, thoughts and descriptions together.
+- A new paragraph whenever a different character speaks. Tags and actions stay with their speaker.
+- One blank line between paragraphs. No asterisks, symbols, decorative dividers or random capitals.
+- A line containing only --- marks a scene break, and only for a real change of time, place or scene.
+${r.context ? `\nEARLIER CHAPTERS (don't contradict them, don't add them):\n${r.context.slice(0,8000)}\n` : ""}${tail ? `\nYOUR EDITED TEXT JUST BEFORE THIS PART (don't repeat it):\n"""${tail}"""\n` : ""}
+PASSAGE TO EDIT:
+"""${chunk.replace(/^\* \* \*$/gm,"---")}"""
+
+Output only the edited passage. No heading, no notes.`;
+}
+function truthReportPrompt(r){
+  return `Compare an author's original chapter with its edited version and report honestly to the author, in French. Report only differences you can see.
+
+ORIGINAL:
+"""${r.original}"""
+
+EDITED:
+"""${r.edited}"""
+
+Reply with only JSON:
+{"changes":{${TRUTH_CHANGES.map(([k])=>`"${k}":["short, specific changes with an example"]`).join(",")}},
+"altered":["anything the edit changed in the story itself: an event, fact, name, relationship, or piece of information added, removed or different. Empty list if nothing"]}
+Use an empty list for a category where nothing changed.`;
+}
+
+/* facts counted by the page itself, never estimated by the writer model */
+function properNames(text){
+  const n = new Map();
+  for(const m of String(text).matchAll(/(?<=[a-z,;] )[A-Z][a-zà-ÿ]{2,}/g)) n.set(m[0], (n.get(m[0])||0)+1);
+  return n;
+}
+function truthFacts(r){
+  const ed = r.edited, a = words(r.original), b = words(ed), out = [];
+  const has = (t,w) => new RegExp(`\\b${esc(w)}\\b`).test(t);
+  const lost = [...properNames(r.original)].filter(([w,c])=>c>1 && !has(ed,w)).map(x=>x[0]);
+  const added = [...properNames(ed)].filter(([w,c])=>c>1 && !has(r.original,w)).map(x=>x[0]);
+  if(lost.length) out.push(["warn",`Names in your original that are missing from the edit: ${lost.join(", ")}.`]);
+  if(added.length) out.push(["warn",`Names in the edit that were not in your original: ${added.join(", ")}.`]);
+  if(b < a*.85) out.push(["warn",`The edit is ${Math.round((1-b/a)*100)}% shorter than your original. Check that nothing important is gone.`]);
+  if(b > a*1.2) out.push(["warn",`The edit is ${Math.round((b/a-1)*100)}% longer than your original. Check for padding.`]);
+  if(r.min) out.push(b >= r.min ? ["ok",`Reaches the ${fmtN(r.min)}-word minimum.`] : ["warn",`${fmtN(r.min-b)} words short of the ${fmtN(r.min)}-word minimum. It was not padded: add a scene or a moment of your own if the platform requires it.`]);
+  if(!r.heading) out.push(["warn","No chapter heading found. Add one, such as “Chapter 1: Title”, before you upload."]);
+  const long = paraList(ed).filter(x=>words(x) > 150).length;
+  out.push(long ? ["warn",`${long} paragraph${long>1?"s are":" is"} still over 150 words.`] : ["ok","No oversized paragraphs, one blank line between paragraphs, no asterisks."]);
+  return { a, b, notes:out };
+}
+
+/* saved reviews: the account when available, this browser otherwise */
+async function truthInit(){
+  if(db){ try{ const s = await db.collection("data/users/"+uid).where("kind","==","truth").get(); truths = s.docs.map(d=>d.data().rec).filter(Boolean); }catch{} }
+  else { try{ const x = JSON.parse(localStorage.getItem(TRUTH_LS)||"[]"); if(Array.isArray(x)) truths = x; }catch{} }
+  truths.sort((a,b)=>(b.updated||0)-(a.updated||0)); renderTruthList(); fillTruthPick();
+}
+function truthLocal(){ try{ localStorage.setItem(TRUTH_LS, JSON.stringify(truths.slice(0,20))); return true; }catch{ return false; } }
+async function truthSave(r){
+  r.updated = Date.now(); if(!truths.includes(r)) truths.unshift(r);
+  renderTruthList();
+  let ok = true;
+  if(db){ const data = JSON.parse(JSON.stringify({kind:"truth", rec:r})); try{ await queued("t_"+r.id, ()=>db.collection("data/users/"+uid).doc("t_"+r.id).set(data)); }catch{ ok = false; } }
+  else ok = truthLocal();
+  $("tmSaved").textContent = ok ? "" : "This review couldn't be saved. Copy the chapter before you leave the page.";
+}
+async function truthDelete(r){
+  truths = truths.filter(x=>x!==r); if(truth===r) truth = null;
+  renderTruthList(); renderTruth();
+  if(db){ try{ await queued("t_"+r.id, ()=>db.collection("data/users/"+uid).doc("t_"+r.id).delete()); }catch{} } else truthLocal();
+}
+
+/* form */
+function fillTruthPick(){
+  const el = $("tmPick"), keep = el.value;
+  el.innerHTML = `<option value="">Paste or import a chapter</option>` + history.filter(p=>p.plan && p.parts.some(x=>x?.done)).map(p=>
+    `<optgroup label="${escHtml(p.plan.title||"Untitled")}">${p.parts.map((x,i)=>x?.done ? `<option value="${escHtml(p.id)}:${i}">${escHtml(`${i+1}. ${p.plan.chapters?.[i]?.title||chapterLabel(p,i)}`)}</option>` : "").join("")}</optgroup>`).join("");
+  el.value = [...el.options].some(o=>o.value===keep) ? keep : "";
+}
+let truthPicked = null;   // {pid, i, text, heading, lang}: the chapter as it is in the history
+$("tmPick").addEventListener("change", async ()=>{
+  const v = $("tmPick").value; truthPicked = null;
+  if(!v){ $("tmText").value = ""; $("tmContext").value = ""; truthCount(); return; }
+  const cut = v.lastIndexOf(":"), p = history.find(x=>x.id===v.slice(0,cut)), i = Number(v.slice(cut+1));
+  if(!p) return;
+  try{ await storeLoad(p); }catch{ setStatus("Couldn't open that chapter just now. Try again.","err"); $("tmPick").value = ""; return; }
+  if($("tmPick").value !== v) return;
+  const text = p.parts[i]?.text || "", t = p.plan.chapters?.[i]?.title;
+  truthPicked = { pid:p.id, i, text, heading:`Chapter ${i+1}${t && t!==chapterLabel(p,i)?`: ${t}`:""}`, lang:langName(p.settings) };
+  $("tmText").value = cleanModelText(text).replace(/^\* \* \*$/gm,"---"); $("tmContext").value = truthContext(p,i); truthCount();
+});
+function truthCount(){
+  const w = words($("tmText").value);
+  $("tmCount").textContent = !w ? `One chapter at a time, up to ${fmtN(TRUTH_MAX)} words.` : w > TRUTH_MAX ? `${fmtN(w)} words: over the ${fmtN(TRUTH_MAX)}-word limit. Send it in two parts.` : `${fmtN(w)} words`;
+  $("tmCount").className = w > TRUTH_MAX ? "calc warn" : "calc";
+}
+$("tmText").addEventListener("input", ()=>{ if(truthPicked){ truthPicked = null; $("tmPick").value = ""; } truthCount(); });
+$("tmFile").addEventListener("change", async e=>{
+  const file = e.target.files?.[0]; e.target.value = ""; if(!file) return;
+  try{
+    const text = /\.docx$/i.test(file.name) ? await docxText(file) : await file.text();
+    if(!text.trim()) throw new Error("empty");
+    truthPicked = null; $("tmPick").value = ""; $("tmText").value = text; truthCount();
+  } catch { $("tmCount").textContent = "That file couldn't be read. Use a .txt, .md or .docx file, or paste the text."; $("tmCount").className = "calc warn"; }
+});
+$("ft").addEventListener("submit", async ev=>{
+  ev.preventDefault(); if(busy || !sample) return;
+  const raw = $("tmText").value, w = words(raw), pk = truthPicked;
+  if(w < 40){ setStatus("Paste, import or choose a chapter of at least a few paragraphs first.","err"); return; }
+  if(w > TRUTH_MAX){ setStatus(`That chapter is over the ${fmtN(TRUTH_MAX)}-word limit. Send it in two parts.`,"err"); return; }
+  const h = pk ? {heading:pk.heading, body:raw} : splitHeading(raw);
+  const r = { id:"t"+Date.now().toString(36), heading:h.heading, original:tidyChapter(h.body), context:$("tmContext").value.trim().slice(0,30000), platform:$("tmPlatform").value.trim(),
+    min:Math.max(0, Math.round(Number($("tmMin").value))||0), tier:$("tmTier").value, lang:pk?.lang||"English", source: pk ? {pid:pk.pid, i:pk.i, text:pk.text} : null,
+    review:null, chunks:[], edited:"", report:null, applied:false, created:Date.now() };
+  await runTruth(r);
+});
+
+/* the work, in steps that can be picked up again after a stop */
+async function runTruth(r){
+  if(busy || !sample) return;
+  truth = r; setBusy(true); renderTruth();
+  if(matchMedia("(max-width:900px)").matches) document.querySelector("main.page").scrollIntoView({block:"start"});
+  const step = (t,f)=>{ setStatus(t,"busy"); setProgress(f); ctl = new AbortController(); return { modelTier:r.tier||"default", cache:false, signal:ctl.signal }; };
+  try{
+    if(!r.review){
+      const x = await jsonTry(truthReviewPrompt(r), step("Truth Mode: reading the chapter honestly", .05));
+      const list = Array.isArray(x?.checks) ? x.checks : [], strs = v => (Array.isArray(v)?v:[]).filter(y=>typeof y==="string" && y.trim()).slice(0,15);
+      const checks = TRUTH_CHECKS.map(([key])=>{ const c = list.find(y=>y?.key===key) || {}, n = Math.round(Number(c.score)); return { key, score:n>=1&&n<=10?n:null, reason:String(c.reason||""), fix:String(c.fix||"") }; });
+      if(!checks.some(c=>c.score)) throw {code:"invalid_json"};
+      r.review = { overall:String(x.overall||""), checks, continuity:strs(x.continuity), questions:strs(x.questions), platform:r.platform ? strs(x.platform) : [] };
+      await truthSave(r); renderTruth();
+    }
+    if(!r.edited){
+      const src = chunksOf(r.original, TRUTH_SEG);
+      for(let k=r.chunks.length+1; k<=src.length; k++){
+        const o = step(`Truth Mode: editing the chapter${src.length>1?` · part ${k} of ${src.length}`:""}`, .2+.6*(k-1)/src.length);
+        const x = await sample(truthEditPrompt(r,k,src.length,src[k-1]), {...o, onText:({text})=>{ $("tmLive").textContent = text.slice(-600); }});
+        if(x.truncated) throw {code:"upstream_error"};
+        r.chunks.push(tidyChapter(splitHeading(String(x.text).replace(/^\s*#[^\n]*\n/,"")).body)); await truthSave(r);
+      }
+      r.edited = r.chunks.join("\n\n"); r.chunks = []; await truthSave(r); renderTruth();
+    }
+    if(!r.report){
+      const x = await jsonTry(truthReportPrompt(r), step("Truth Mode: checking what changed", .85));
+      const strs = v => (Array.isArray(v)?v:typeof v==="string"&&v?[v]:[]).map(String).filter(y=>y.trim()).slice(0,12);
+      if(!x?.changes || typeof x.changes!=="object") throw {code:"invalid_json"};
+      r.report = { changes:Object.fromEntries(TRUTH_CHANGES.map(([k])=>[k,strs(x.changes[k])])), altered:strs(x.altered) };
+      await truthSave(r);
+    }
+    setProgress(1); setStatus(`Truth Mode finished · ${fmtN(words(r.edited))} words`);
+  } catch(e){ failed(e); }
+  finally { setBusy(false); renderTruth(); }
+}
+
+/* results */
+const truthPlain = r => `${r.heading?r.heading+"\n\n":""}${sceneMarks(r.edited)}`;
+function truthReportText(r){
+  const f = r.edited ? truthFacts(r) : null, L = ["TRUTH MODE", r.heading, "", r.review?.overall||"", ""];
+  (r.review?.checks||[]).forEach(c=>L.push(`${TRUTH_CHECKS.find(x=>x[0]===c.key)[1]}: ${c.score??"–"}/10. ${c.reason}${c.fix?` À améliorer : ${c.fix}`:""}`));
+  const add = (t,a)=>{ if(a?.length) L.push("", t, ...a.map(x=>"- "+x)); };
+  if(r.report){ TRUTH_CHANGES.forEach(([k,l])=>add("Changes: "+l, r.report.changes[k])); add("Story details that changed", r.report.altered); }
+  add("Continuity problems", r.review?.continuity); add("Questions for you", r.review?.questions); add("Platform rules to check", r.review?.platform);
+  if(f) add(`Final word count: ${fmtN(f.b)} (original: ${fmtN(f.a)})`, f.notes.map(x=>x[1]));
+  return L.join("\n");
+}
+function renderTruth(){
+  const r = truth, box = $("truthOut");
+  if(!r){ box.innerHTML = `<div class="tmempty"><h2>An honest read, then a clean edit</h2><p>Paste a chapter on the left. You get a score for each of the ten checks, the complete edited chapter, a report of every change and the questions only you can answer. Your plot, characters and names stay yours.</p></div>`; return; }
+  const list = (a,none) => a?.length ? `<ul>${a.map(x=>`<li>${escHtml(x)}</li>`).join("")}</ul>` : `<p class="note">${none}</p>`;
+  const v = r.review, f = r.edited ? truthFacts(r) : null, H = [`<h2 class="tmtitle">${escHtml(r.heading||"Untitled chapter")}</h2>`];
+  const unfinished = !r.review || !r.edited || !r.report;
+  if(busy) H.push(`<p class="note" id="tmLive"></p>`);
+  else if(unfinished) H.push(`<p><button type="button" class="btn small" data-tm="continue">Continue this review</button></p>`);
+  if(v){
+    const s = v.checks.filter(c=>c.score), avg = s.reduce((a,c)=>a+c.score,0)/s.length;
+    H.push(`<section><h3>1. Honest assessment <span class="revscore">${avg.toFixed(1)}/10</span></h3><p>${escHtml(v.overall)}</p><div class="pubgrid">${v.checks.map(c=>`<div class="pubrow"><span class="label">${escHtml(TRUTH_CHECKS.find(x=>x[0]===c.key)[1])} · <span class="revscore${c.score && c.score<7?" low":""}">${c.score??"–"}/10</span></span><div class="val desc">${escHtml(c.reason)}${c.fix?`<br><b>À améliorer :</b> ${escHtml(c.fix)}`:""}</div></div>`).join("")}</div></section>`);
+  }
+  if(f){
+    const src = r.source && history.find(p=>p.id===r.source.pid);
+    H.push(`<section><h3>2. Edited chapter</h3><div class="kitrow"><button type="button" class="btn small" data-tm="copy">Copy chapter</button>${downloads?`<button type="button" class="btn small" data-tm="docx">Download Word (.docx)</button>`:""}<button type="button" class="btn small" data-tm="swap" aria-pressed="${!!r.showOriginal}">${r.showOriginal?"Show the edit":"Show my original"}</button>${src?`<button type="button" class="btn small" data-tm="apply"${busy?" disabled":""}>${r.applied?"Put my original back":"Use this version in my story"}</button>`:""}</div>
+      ${r.showOriginal?`<p class="note">This is your original.</p>`:""}<article class="prose tmprose"><div class="chapter">${r.heading?`<header class="chead"><span class="ttl">${escHtml(r.heading)}</span></header>`:""}${parasHtml(r.showOriginal?r.original:r.edited)}</div></article></section>`);
+  }
+  if(r.report) H.push(`<section><h3>3. What changed</h3>${r.report.altered.length?`<div class="tmwarn"><b>Check these story details</b>${list(r.report.altered)}</div>`:""}${TRUTH_CHANGES.map(([k,l])=>`<h4>${l}</h4>${list(r.report.changes[k],"No change.")}`).join("")}</section>`);
+  if(v) H.push(`<section><h3>4. Continuity and questions for you</h3><h4>Continuity problems</h4>${list(v.continuity,r.context?"None found.":"None found inside this chapter. Earlier chapters were not given.")}<h4>Questions only you can answer</h4>${list(v.questions,"None.")}</section>`);
+  if(f) H.push(`<section><h3>5. Word count and platform readiness</h3><p><b>${fmtN(f.b)} words</b> (your original: ${fmtN(f.a)})</p><ul>${f.notes.map(([k,t])=>`<li class="${k}">${escHtml(t)}</li>`).join("")}</ul>${v.platform.length?`<h4>Platform rules to check</h4>${list(v.platform)}`:r.platform?"":`<p class="note">No platform rules were given, so none were checked.</p>`}<p class="note">Truth Mode points out repeated and generic wording. It can't guarantee that a text is free of plagiarism.</p><p><button type="button" class="btn small" data-tm="report">Copy the full report</button></p></section>`);
+  box.innerHTML = H.join("");
+}
+$("truthOut").addEventListener("click", async e=>{
+  const b = e.target.closest("button[data-tm]"), r = truth; if(!b || !r) return;
+  const act = b.dataset.tm;
+  if(act==="continue") return void runTruth(r);
+  if(act==="swap"){ r.showOriginal = !r.showOriginal; renderTruth(); return; }
+  if(act==="copy" || act==="report"){
+    try{ await navigator.clipboard.writeText(act==="copy" ? truthPlain(r) : truthReportText(r)); setStatus(act==="copy" ? "Edited chapter copied" : "Report copied"); }
+    catch{ setStatus("Copying isn't allowed here. Select the text and copy it, or download the Word file.","err"); }
+    return;
+  }
+  if(act==="docx"){
+    const body = r.heading ? [docxPara("Heading1", r.heading)] : []; let first = true;
+    for(const t of paraList(r.edited)){ if(t==="* * *"){ body.push(docxPara("SceneBreak", SCENE_MARK)); first = true; } else { body.push(docxPara(first?"FirstParagraph":"Normal", t)); first = false; } }
+    const name = (r.heading||"chapter").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "chapter";
+    try{ await downloads.save({filename:name+"-edited.docx", data:packDocx(r.heading||"Chapter", body, null, langOf({lang:truthLang(r)}).code)}); setStatus("Saved as a Word file"); }
+    catch(x){ if(x?.code!=="declined") setStatus("The download didn't go through. Use Copy chapter instead.","err"); }
+    return;
+  }
+  if(act==="apply"){
+    const p = history.find(x=>x.id===r.source.pid); if(!p || busy) return;
+    try{ await storeLoad(p); }catch{ setStatus("Couldn't open that story just now. Try again.","err"); return; }
+    const part = p.parts[r.source.i], expect = r.applied ? r.edited : r.source.text;
+    if(!part || part.text !== expect){ setStatus("That chapter has changed since this review, so it was left alone. Review it again first.","err"); return; }
+    part.text = r.applied ? r.source.text : r.edited; r.applied = !r.applied;
+    await storeSave(p,{chapters:[r.source.i]}); await truthSave(r);
+    if(current===p) render(p);
+    renderTruth(); setStatus(r.applied ? "The edited chapter is now in your story" : "Your original chapter is back in your story");
+  }
+});
+function renderTruthList(){
+  $("tmList").innerHTML = truths.map(r=>`<li data-id="${escHtml(r.id)}"><button class="open" type="button"><span class="t">${escHtml(r.heading||r.original.slice(0,50)||"Untitled chapter")}</span><span class="m">${fmtN(words(r.original))} w · ${new Date(r.updated||r.created).toLocaleDateString(undefined,{day:"numeric",month:"short"})}${r.report?"":" · unfinished"}</span></button><button class="del" type="button" aria-label="Delete this review">delete</button></li>`).join("");
+  $("tmPast").hidden = !truths.length;
+}
+$("tmList").addEventListener("click", e=>{
+  const li = e.target.closest("li[data-id]"), r = li && truths.find(x=>x.id===li.dataset.id); if(!r || busy) return;
+  if(e.target.closest(".del")){
+    if(li.dataset.confirm) truthDelete(r);
+    else { li.dataset.confirm = "1"; e.target.textContent = "sure?"; setTimeout(()=>{ if(li.isConnected){ delete li.dataset.confirm; e.target.textContent = "delete"; } },3000); }
+    return;
+  }
+  truth = r; renderTruth(); setStatus("Ready"); setProgress(null);
+  if(matchMedia("(max-width:900px)").matches) document.querySelector("main.page").scrollIntoView({block:"start"});
+});
+
 /* ---------- boot ---------- */
 updateCalc(); render(EXAMPLE);
-storeInit();
+storeInit().then(truthInit); renderTruth();
 (async ()=>{
   try { downloads = await window.claude?.use?.("downloads"); } catch { downloads = null; }
   updateTools(); renderCover(current);

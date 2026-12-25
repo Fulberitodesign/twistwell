@@ -16,6 +16,14 @@ Every plan and chapter follows eight rules: a strong opening, clear storytelling
 - **Varied cliffhangers**: each chapter ends on a named kind (revelation, danger, choice, arrival, lie, reversal, temptation, loss). If two in a row match, the plan is corrected before writing.
 - **Natural edit** (on by default): each finished chapter is reread, and only stiff dialogue, repetition, flat rhythm and over-explained emotion are replaced. This adds one request per 3,000 words.
 
+### Truth Mode
+
+An honest review and edit of one chapter (pasted, imported or taken from History), up to 10,000 words. It returns scores with reasons on ten checks, the complete edited chapter, a report of the changes, continuity problems and questions for the author, and the real word count with platform notes.
+
+- The plot, characters, names and relationships are off limits to the edit. The page warns if a name disappears or appears, if the length moves a lot, or if the comparison finds a changed story detail.
+- The original is always kept. A chapter from History is replaced only when you press "Use this version in my story", and it can be put back.
+- Each chapter takes three requests, plus one per extra 2,500 words. A stopped review can be continued.
+
 ## How it works
 
 - `public/` holds the website: `index.html` is the app and `shim.js` connects it to the server.
