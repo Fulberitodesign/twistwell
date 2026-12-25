@@ -311,16 +311,11 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
             <select id="gender"><option value="">Writer's choice</option><option>a man</option><option>a woman</option></select>
           </div>
         </div>
-        <div class="row2">
-          <div class="field">
-            <label class="label" for="lang">Language</label>
-            <select id="lang"><option>English</option><option>Français</option><option>Español</option><option>Deutsch</option><option>Italiano</option><option>Português</option><option>Nederlands</option><option>Polski</option><option>Русский</option><option>Türkçe</option><option>Kiswahili</option><option>Bahasa Indonesia</option><option>हिन्दी</option><option>中文 (简体)</option><option>中文 (繁體)</option><option>日本語</option><option>한국어</option></select>
-          </div>
-          <div class="field">
-            <label class="label" for="tier">Quality</label>
-            <select id="tier"><option value="default" selected>Standard (fast, natural prose)</option><option value="complex">Best (slower, richest prose)</option></select>
-          </div>
+        <div class="field">
+          <label class="label" for="tier">Quality</label>
+          <select id="tier"><option value="default" selected>Standard (fast, natural prose)</option><option value="complex">Best (slower, richest prose)</option></select>
         </div>
+        <label class="check"><input type="checkbox" id="polish" checked><span>Natural edit: reread each chapter and fix stiff dialogue, repetition and flat rhythm (a little slower)</span></label>
       </fieldset>
 
       <div class="actions">
@@ -352,16 +347,11 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
             <select id="impGender"><option value="">Auto</option><option>a man</option><option>a woman</option></select>
           </div>
         </div>
-        <div class="row2">
-          <div class="field">
-            <label class="label" for="impTitle">Title (optional)</label>
-            <input type="text" id="impTitle" placeholder="Keep or invent one" autocomplete="off">
-          </div>
-          <div class="field">
-            <label class="label" for="impLang">Language</label>
-            <select id="impLang"><option value="">Same as the text</option><option>English</option><option>Français</option><option>Español</option><option>Deutsch</option><option>Italiano</option><option>Português</option><option>Nederlands</option><option>Polski</option><option>Русский</option><option>Türkçe</option><option>Kiswahili</option><option>Bahasa Indonesia</option><option>हिन्दी</option><option>中文 (简体)</option><option>中文 (繁體)</option><option>日本語</option><option>한국어</option></select>
-          </div>
+        <div class="field">
+          <label class="label" for="impTitle">Title (optional)</label>
+          <input type="text" id="impTitle" placeholder="Keep or invent one" autocomplete="off">
         </div>
+        <p class="note">Your story always comes out in English. A text in another language is translated.</p>
         <label class="check"><input type="checkbox" id="impDeep" checked><span>Deepen my inner voice: add my thoughts, memories and feelings, without changing what happens</span></label>
         <div class="field">
           <label class="label" for="impTier">Quality</label>
@@ -553,6 +543,27 @@ const HOOK_RULES = `Hook and cliffhangers:
 - The first paragraph must hook the reader: drop them into a specific moment of trouble, oddness or tension, with a concrete detail that raises a question they need answered. No setup, no background first.
 - Every chapter except the last ends on a heavy cliffhanger: cut away at the worst or most revealing moment, in the middle of the action (a discovery, a line of dialogue that changes everything, someone at the door, a lie exposed). Show it; don't announce it. Never resolve it in the same chapter.
 - The next chapter must deal with that cliffhanger's consequence. It may delay it briefly, but never skip or ignore it.`;
+
+/* Cliffhanger kinds: the plan names one per chapter so two chapters in a row never end the same way. */
+const CLIFF_KINDS = {
+  revelation:"a fact comes out that changes what the reader believed",
+  danger:"someone is about to be hurt, caught or ruined",
+  choice:"the narrator must choose now, and both options cost something",
+  arrival:"the wrong person turns up at the wrong moment",
+  lie:"a lie is exposed, or the narrator tells one that can't be taken back",
+  reversal:"a win turns into a loss, or an ally changes sides",
+  temptation:"the narrator is about to do or accept what they swore they wouldn't",
+  loss:"something or someone they counted on is gone"
+};
+const cliffKind = v => { const k = String(v||"").toLowerCase().trim(); return CLIFF_KINDS[k] ? k : ""; };
+const CLIFF_RULES = `Vary the cliffhangers. Each chapter that ends on one has a "cliff_kind", one of:
+${Object.entries(CLIFF_KINDS).map(([k,v])=>`- ${k}: ${v}`).join("\n")}
+Never use the same kind in two chapters in a row, and don't lean on one kind. A cliffhanger must come from the characters' own choices and secrets, never from a false alarm that the next chapter cancels.`;
+const PROMISE_RULES = `Promises to the reader: a reader stays up late because of questions they need answered and payoffs they are waiting for (who lied, when he will learn the truth, whether she will take the job, when the sister gets caught). Plan them:
+- One big promise opens in chapter 1 and is paid off at or near the climax. Smaller ones open and pay off along the way.
+- Until the climax, at least two promises are open at any time. Before or as one is paid off, another opens.
+- Space the payoffs out: a satisfying answer every two or three chapters, so the reader is rewarded and never strung along. Each payoff costs something or raises a harder question.
+- Between opening and payoff, a promise moves: a clue, a near miss, a wrong answer. Never just repeat the question.`;
 
 const PREMISE_RULES = `A good premise sounds like something a person would tell a friend over coffee: plain words, one or two sentences, ordinary people with real jobs and money worries, a real place, and one odd, concrete detail that makes you want to know more. Grounded in everyday life. Nothing supernatural unless the genre is horror, fantasy or science fiction, and even then keep it close to ordinary life. Avoid: chosen ones, mysterious strangers, "discovers a secret that changes everything", tech-company or AI plots, small towns "with a dark past", dramatic adjectives.`;
 
@@ -1012,7 +1023,7 @@ let history = [];   // project objects; chapter text may be unloaded (loaded:fal
 const writeChains = new Map();
 function queued(path, fn){ const prev = writeChains.get(path) || Promise.resolve(); const next = prev.catch(()=>{}).then(fn); writeChains.set(path, next); return next; }
 const metaOf = p => ({ kind:"project", id:p.id, import:!!p.import, settings:p.settings, plan:p.plan, cover:p.cover||null, imgPrompt:p.imgPrompt||null, publish:p.publish||null, gn:p.gn||null, review:p.review||null, hasImg:!!p.coverImg,
-  parts:p.parts.map(x=>x?({done:!!x.done,segDone:x.segDone||0,recap:x.recap||"",words:partWords(x)}):null), created:p.created, updated:p.updated });
+  parts:p.parts.map(x=>x?({done:!!x.done,segDone:x.segDone||0,recap:x.recap||"",open:x.open||[],answered:x.answered||[],polished:!!x.polished,words:partWords(x)}):null), created:p.created, updated:p.updated });
 function lsSave(){
   try{
     const rows = history.filter(p=>!p.example).slice(0,40).map(p=>({...p}));
@@ -1129,9 +1140,11 @@ function renderPlan(p){
   if(plan.twist){ L.push(`<div><h4>The twist${plan.twist_chapter && isMulti(p)?` · revealed in chapter ${escHtml(plan.twist_chapter)}`:""}</h4><p>${escHtml(plan.twist.reveal)}</p></div>`);
     if(plan.twist.why_it_works) L.push(`<div><h4>Why it lands</h4><p>${escHtml(plan.twist.why_it_works)}</p></div>`); }
   if(plan.clues?.length) L.push(`<div><h4>Clues planted</h4><ul>${plan.clues.map(c=>`<li><b>${escHtml(c.where)}:</b> ${escHtml(c.what)}${c.how_misread?` <i>(misread as: ${escHtml(c.how_misread)})</i>`:""}</li>`).join("")}</ul></div>`);
+  if(plan.promises?.length){ const paid = answeredBefore(p, p.parts.length);
+    L.push(`<div><h4>Promises to the reader</h4><ul>${plan.promises.map(x=>`<li><b>${escHtml(x.question)}</b> ${isMulti(p)?`Opens in chapter ${x.opens}, ${x.pays?`answered in chapter ${x.pays}`:"left open at the end"}. `:""}${paid.has(x.id)?"<i>Answered.</i>":""}${x.payoff?` ${escHtml(x.payoff)}`:""}</li>`).join("")}</ul></div>`); }
   if(plan.ending) L.push(`<div><h4>The ending${p.settings.ending==="cliffhanger"?" (cliffhanger)":""}</h4><p>${escHtml(plan.ending)}</p></div>`);
   if(plan.setting || plan.voice) L.push(`<div><h4>Setting and voice</h4><p>${escHtml(plan.setting||"")}${plan.voice?` ${escHtml(plan.voice)}`:""}</p></div>`);
-  if(plan.chapters?.length) L.push(`<div><h4>Detailed outline</h4><div class="outline">${plan.chapters.map((c,i)=>`<div class="oc"><span class="on">${i+1}. ${escHtml(c.title)}</span><span>${escHtml(c.summary)}</span><dl>${c.goal?`<dt>Goal</dt><dd>${escHtml(c.goal)}</dd>`:""}${c.obstacle?`<dt>Against</dt><dd>${escHtml(c.obstacle)}</dd>`:""}${c.turn?`<dt>Turn</dt><dd>${escHtml(c.turn)}</dd>`:""}${c.emotion?`<dt>Feeling</dt><dd>${escHtml(c.emotion)}</dd>`:""}${c.beats?.length?`<dt>Scenes</dt><dd>${c.beats.map(escHtml).join(" · ")}</dd>`:""}${c.cliffhanger?`<dt>Ends on</dt><dd class="cliff">${escHtml(c.cliffhanger)}</dd>`:""}</dl></div>`).join("")}</div></div>`);
+  if(plan.chapters?.length) L.push(`<div><h4>Detailed outline</h4><div class="outline">${plan.chapters.map((c,i)=>`<div class="oc"><span class="on">${i+1}. ${escHtml(c.title)}</span><span>${escHtml(c.summary)}</span><dl>${c.goal?`<dt>Goal</dt><dd>${escHtml(c.goal)}</dd>`:""}${c.obstacle?`<dt>Against</dt><dd>${escHtml(c.obstacle)}</dd>`:""}${c.turn?`<dt>Turn</dt><dd>${escHtml(c.turn)}</dd>`:""}${c.emotion?`<dt>Feeling</dt><dd>${escHtml(c.emotion)}</dd>`:""}${c.beats?.length?`<dt>Scenes</dt><dd>${c.beats.map(escHtml).join(" · ")}</dd>`:""}${c.cliffhanger?`<dt>Ends on</dt><dd class="cliff">${cliffKind(c.cliff_kind)?`<b>${escHtml(c.cliff_kind[0].toUpperCase()+c.cliff_kind.slice(1))}.</b> `:""}${escHtml(c.cliffhanger)}</dd>`:""}</dl></div>`).join("")}</div></div>`);
   $("planBody").innerHTML = L.join("");
 }
 $("planBody").addEventListener("click", e=>{
@@ -1329,7 +1342,7 @@ function readSettings(){
     words: Math.round(Number($("words").value)),
     delivery: document.querySelector('input[name="delivery"]:checked').value,
     style:$("style").value, twistIdea: chosenTwist, hooks: chosenHooks, fixedTitle: chosenTitle, genre:$("genre").value, twist:$("twist").value || "Writer's choice", premise:$("premise").value.trim(),
-    pov:$("pov").value.trim(), gender:$("gender").value, lang:$("lang").value, tier:$("tier").value, ending:$("ending").value, pace:$("pace").value
+    pov:$("pov").value.trim(), gender:$("gender").value, lang:"English", polish:$("polish").checked, tier:$("tier").value, ending:$("ending").value, pace:$("pace").value
   };
 }
 function settingsValid(){
@@ -1441,6 +1454,10 @@ ${NAME_RULES}
 Character dynamics: give the main characters wants that collide. For each important pair, define what pulls them together, what pushes them apart, who holds power, and how that changes over the story. At least one relationship must turn during the story.
 
 ${HOOK_RULES}
+${s.chapters>1 ? `
+${CLIFF_RULES}
+` : ""}
+${PROMISE_RULES}
 
 ${CRAFT_RULES}
 
@@ -1477,9 +1494,10 @@ Reply with only JSON in this shape:
  "twist": {"reveal":"what is actually true","why_it_works":"how it reframes earlier scenes"},
  "clues": [{"where":"chapter number and scene","what":"","how_misread":""}],
  "twist_chapter": number,
- "chapters": [${brief ? `{"title":"short chapter title","summary":"one sentence of what happens","cliffhanger":"what it cuts off on, in a few words (empty for the last chapter)"}` : `{"title":"short chapter title","summary":"2 to 3 sentences of what happens","goal":"what the point-of-view character wants in this chapter","obstacle":"who or what is in the way","turn":"what changes for good","emotion":"what the narrator feels in this chapter and how it shows","cliffhanger":"the exact moment the chapter cuts off on (empty for the last chapter)","beats":["${beatsN} concrete scene beats in order"]}`}]
+ "promises": [{"question":"what the reader is waiting to find out or see happen, in one plain sentence","opens":chapter number,"pays":chapter number where it is answered${s.ending==="cliffhanger"?" (0 only for the one question the final cliffhanger leaves open)":""},"payoff":"how it is answered and what that costs"}],
+ "chapters": [${brief ? `{"title":"short chapter title","summary":"one sentence of what happens","cliffhanger":"what it cuts off on, in a few words (empty for the last chapter)","cliff_kind":"one kind from the list"}` : `{"title":"short chapter title","summary":"2 to 3 sentences of what happens","goal":"what the point-of-view character wants in this chapter","obstacle":"who or what is in the way","turn":"what changes for good","emotion":"what the narrator feels in this chapter and how it shows","cliffhanger":"the exact moment the chapter cuts off on (empty for the last chapter)","cliff_kind":"one kind from the list","beats":["${beatsN} concrete scene beats in order"]}`}]
 }
-"chapters" must contain exactly ${s.chapters} item${s.chapters>1?"s":""}, every one with a title.`;
+"chapters" must contain exactly ${s.chapters} item${s.chapters>1?"s":""}, every one with a title. "promises" has ${s.chapters===1 ? "2 or 3" : `${Math.min(12, Math.max(3, Math.round(s.chapters/3)+2))} or so`} items.`;
 }
 
 function segPrompt(p, i, k, K){
@@ -1488,7 +1506,7 @@ function segPrompt(p, i, k, K){
   const beats = ch.beats || [];
   const from = Math.floor(beats.length*(k-1)/K), to = Math.max(from+1, Math.floor(beats.length*k/K));
   const myBeats = beats.slice(from, to);
-  const bible = {...plan, chapters: undefined, title_options: undefined};
+  const bible = {...plan, chapters: undefined, title_options: undefined, promises: undefined};
   const outline = plan.chapters.map((c,j)=>`${j+1}. ${c.title}: ${c.summary}${c.cliffhanger?` (ends on: ${c.cliffhanger})`:""}${j<i?" [written]":j===i?" [THIS ONE]":""}`).join("\n");
   const recaps = p.parts.slice(0,i).map((x,j)=> x?.recap ? `Chapter ${j+1}: ${x.recap}` : "").filter(Boolean).join("\n");
   const cur = p.parts[i]?.text || "";
@@ -1505,7 +1523,7 @@ function segPrompt(p, i, k, K){
   else if(finalCh) ending = s.ending==="cliffhanger"
     ? `This is the ending. Pay off the conflict and land the twist in concrete action, without explaining it back to the reader. Then end on a cliffhanger${plan.ending?`: ${plan.ending}`:""}: one new, concrete development in the last lines opens a bigger question, and the story cuts off in the middle of that moment, unresolved. The very last line must leave the reader desperate for more.`
     : `This is the ending. Land it in a concrete image or action${plan.ending?` (${plan.ending})`:""}, without explaining the twist back to the reader.`;
-  else ending = `End the chapter on a heavy cliffhanger: ${ch.cliffhanger||"cut away at the worst or most revealing moment"}. Cut away in the middle of that moment, shown in action or dialogue, unresolved. The last line should make it impossible not to turn the page.`;
+  else ending = `End the chapter on a heavy cliffhanger${cliffKind(ch.cliff_kind)?` (${CLIFF_KINDS[cliffKind(ch.cliff_kind)]})`:""}: ${ch.cliffhanger||"cut away at the worst or most revealing moment"}. Cut away in the middle of that moment, shown in action or dialogue, unresolved. The last line should make it impossible not to turn the page.`;
   return `You are writing ${s.format==="book"?"a novel":"a story"} called "${plan.title}". Language: ${langName(s)}.
 
 STORY BIBLE (for you only, never shown to the reader):
@@ -1519,7 +1537,7 @@ What happens: ${ch.summary}
 Goal: ${ch.goal||""} · In the way: ${ch.obstacle||""} · Turn: ${ch.turn||""}${ch.emotion?` · Feeling: ${ch.emotion}`:""}
 ${K>1 ? `This chapter is written in ${K} parts and you are writing part ${k} of ${K}, about ${lenText(s, target)}.` : `Length: about ${lenText(s, target)}.`}
 Cover these beats: ${myBeats.join(" | ")}
-${opening}
+${promiseNote(p,i)}${opening}
 ${ending}${twistNote}
 Keep the character dynamics from the bible alive in every scene.
 
@@ -1540,6 +1558,53 @@ ${STYLE_RULES}
 Output only the prose, paragraphs separated by blank lines. No chapter number or title, no headings, no markdown, no notes before or after.`;
 }
 
+/* ---------- promises to the reader: which questions are open, moving or due in each chapter ---------- */
+function cleanPromises(list, n){
+  return (Array.isArray(list) ? list : []).filter(x=>x && String(x.question||"").trim()).slice(0,16).map((x,j)=>{
+    const opens = Math.min(n, Math.max(1, Math.round(Number(x.opens)) || 1)), pays = Math.round(Number(x.pays)) || 0;
+    return { id:j+1, question:String(x.question).trim(), payoff:String(x.payoff||"").trim(), opens, pays: pays<=0 ? 0 : Math.min(n, Math.max(opens, pays)) };
+  });
+}
+function answeredBefore(p, i){ return new Set(p.parts.slice(0,i).flatMap(x=>x?.answered||[])); }
+function promiseNote(p, i){
+  const all = p.plan.promises || [], n = i+1, paid = answeredBefore(p, i);
+  const live = all.filter(x=>!paid.has(x.id));
+  const due = live.filter(x=>x.pays===n || (x.pays && x.pays===n-1)), opens = live.filter(x=>x.opens===n && !due.includes(x));
+  const open = live.filter(x=>x.opens<n && !due.includes(x) && (!x.pays || x.pays>n));   // one chapter of grace, then let it go
+  const lines = [];
+  if(due.length) lines.push(`Pay off in this chapter, in a scene the reader has been waiting for (skip any the text above already answered): ${due.map(x=>`${x.question}${x.payoff?` (${x.payoff})`:""}`).join(" | ")}`);
+  if(opens.length) lines.push(`Plant in this chapter, through what happens, never as a question the narrator asks: ${opens.map(x=>x.question).join(" | ")}`);
+  if(open.length) lines.push(`Still open. Move one or two of them with a clue, a near miss or a wrong answer, and don't answer them yet: ${open.map(x=>x.question).join(" | ")}`);
+  const extra = i>0 ? p.parts[i-1]?.open || [] : [];
+  if(extra.length) lines.push(`What the reader is wondering after the last chapter: ${extra.join(" | ")}`);
+  return lines.length ? `\nPROMISES TO THE READER:\n${lines.map(x=>"- "+x).join("\n")}\n` : "";
+}
+/* Chapters whose cliffhanger is the same kind as the one before. The writer's own planned hooks are left alone. */
+function repeatedCliffs(plan, keep=0){
+  const out = [];
+  plan.chapters.forEach((c,i)=>{ if(i>0 && i>=keep && i<plan.chapters.length-1 && cliffKind(c?.cliff_kind) && cliffKind(c.cliff_kind)===cliffKind(plan.chapters[i-1]?.cliff_kind)) out.push(i); });
+  return out;
+}
+async function varyCliffs(s, plan, opts){
+  const keep = s.hooks?.length || 0, bad = repeatedCliffs(plan, keep);
+  if(!bad.length) return;
+  setStatus("Varying the cliffhangers","busy");
+  try{
+    const r = await sample.json(`Some chapters in this outline end on the same kind of cliffhanger as the chapter before. Give chapters ${bad.map(i=>i+1).join(", ")} a new cliffhanger of a different kind from the chapters on both sides. Keep each chapter's events, and make sure the next chapter can still pick it up as summarised.
+
+${CLIFF_RULES}
+
+Title: ${plan.title}
+Twist (don't give it away before chapter ${plan.twist_chapter||"its chapter"}): ${plan.twist?.reveal||""}
+OUTLINE:
+${plan.chapters.map((c,j)=>`${j+1}. ${c?.title||""}: ${c?.summary||""} (ends on: ${c?.cliffhanger||""} [${c?.cliff_kind||""}])`).join("\n")}
+
+Language: ${langName(s)}. Reply with only JSON: {"chapters":[{"number":2,"cliff_kind":"","cliffhanger":"the exact moment the chapter cuts off on"}]}`, opts);
+    (Array.isArray(r?.chapters) ? r.chapters : []).forEach(x=>{ const i = Number(x?.number)-1, k = cliffKind(x?.cliff_kind);
+      if(bad.includes(i) && k && String(x.cliffhanger||"").trim()) Object.assign(plan.chapters[i], {cliff_kind:k, cliffhanger:String(x.cliffhanger).trim()}); });
+  } catch(e){ if(e?.code==="cancelled" || isFatal(e)) throw e; }   // the plan still works as it is
+}
+
 /* Long books are planned in two steps (a short outline, then chapters in batches of PLAN_BATCH),
    so no single answer grows long enough to be cut off. */
 const PLAN_BATCH = 10;
@@ -1555,7 +1620,7 @@ ${JSON.stringify(bible)}
 FULL OUTLINE (${s.chapters} chapters):
 ${outline}
 
-Detail chapters ${from+1} to ${to} only. Keep each chapter's title and events from the outline. Every chapter has a goal, an obstacle and a turn that changes something for good; every chapter except the last one of the book ends on a heavy cliffhanger that the next chapter picks up.
+Detail chapters ${from+1} to ${to} only. Keep each chapter's title, events and kind of cliffhanger from the outline. Work the promises in the bible into the beats: open, move and pay off each one in its chapters. Every chapter has a goal, an obstacle and a turn that changes something for good; every chapter except the last one of the book ends on a heavy cliffhanger that the next chapter picks up.
 
 ${CRAFT_RULES}
 
@@ -1574,9 +1639,10 @@ async function buildPlan(s, signal){
   const opts = { modelTier:s.tier, cache:false, signal }, brief = s.chapters > PLAN_BATCH;
   const plan = await jsonTry(planPrompt(s, brief), opts);
   if(!plan || typeof plan!=="object" || !plan.twist || !Array.isArray(plan.chapters) || !plan.chapters.length) throw {code:"invalid_json"};
-  if(!brief) return plan;
+  if(!brief){ await varyCliffs(s, plan, opts); return plan; }
   plan.chapters = plan.chapters.slice(0, s.chapters);
   while(plan.chapters.length < s.chapters) plan.chapters.push({title:"", summary:""});
+  await varyCliffs(s, plan, opts);
   for(let a = 0; a < s.chapters; a += PLAN_BATCH){
     const b = Math.min(s.chapters, a + PLAN_BATCH);
     setStatus(`Planning chapters ${a+1} to ${b} of ${s.chapters}`,"busy");
@@ -1993,9 +2059,9 @@ $("srcFile").addEventListener("change", async e=>{
 });
 function importMetaPrompt(raw, chs, o){
   const openings = chs.map((c,i)=>`${i+1}. ${c.title?`[heading: ${c.title}] `:""}"${c.text.slice(0,300).replace(/\s+/g," ")}"`).join("\n");
-  return `Read the start of this story and reply with only JSON:
+  return `Read the start of this story and reply with only JSON. Write every field in English, whatever language the story is in:
 {"language":"the language the story is written in, named in English (English, French, Spanish, German, Simplified Chinese…)",
- "title":"${o.title ? `exactly: ${o.title.replace(/"/g,"'")}` : "the story's title if it states one, otherwise a short intriguing title (1 to 5 words, concrete, taken from something in the story, no colon)"}",
+ "title":"${o.title ? `exactly: ${o.title.replace(/"/g,"'")}` : "the story's title if it states one (in English), otherwise a short intriguing title (1 to 5 words, concrete, taken from something in the story, no colon)"}",
  "logline":"one intriguing sentence for the back cover, no spoilers",
  "genre":"one or two words",
  "setting":"place and time",
@@ -2003,7 +2069,7 @@ function importMetaPrompt(raw, chs, o){
  "current_pov":"first, second or third person",
  "voice":"how this narrator should sound telling it in the first person: rhythm, vocabulary, attitude",
  "characters":[{"name":"","role":""}],
- "chapter_titles":["exactly ${chs.length} short, concrete chapter titles in the story's language, one per chapter listed below; keep a heading's title when it has one"]}
+ "chapter_titles":["exactly ${chs.length} short, concrete chapter titles in English, one per chapter listed below; keep a heading's title when it has one, translated if needed"]}
 
 Chapters (opening lines):
 ${openings}
@@ -2043,10 +2109,10 @@ $("fi").addEventListener("submit", async ev=>{
   const raw = $("srcText").value.trim(), total = words(raw);
   if(total < 40){ setStatus("Paste or import a story of at least a few paragraphs first.","err"); return; }
   if(total > MAX_WORDS){ setStatus(`That text is over the ${fmtN(MAX_WORDS)}-word limit. Import it in parts.`,"err"); return; }
-  const o = { narrator:$("impNarrator").value.trim(), gender:$("impGender").value, title:$("impTitle").value.trim(), lang:$("impLang").value, deep:$("impDeep").checked, tier:$("impTier").value };
+  const o = { narrator:$("impNarrator").value.trim(), gender:$("impGender").value, title:$("impTitle").value.trim(), deep:$("impDeep").checked, tier:$("impTier").value };
   const chs = splitChapters(raw);
   const p = { id:"p"+Date.now().toString(36), import:true,
-    settings:{ format: chs.length>1?"book":"story", chapters:chs.length, words:total, delivery:"all", genre:"", twist:"", premise:"", pov:o.narrator, gender:o.gender, lang:o.lang||"English", sameLang:!o.lang, deep:o.deep, tier:o.tier },
+    settings:{ format: chs.length>1?"book":"story", chapters:chs.length, words:total, delivery:"all", genre:"", twist:"", premise:"", pov:o.narrator, gender:o.gender, lang:"English", sameLang:false, deep:o.deep, tier:o.tier },
     plan:null, cover:null, coverImg:null, imgPrompt:null, parts: chs.map(c=>({src:c.text, text:"", segDone:0, done:false, recap:""})),
     created:Date.now(), updated:Date.now(), loaded:true };
   setBusy(true); render(p); setProgress(0);
@@ -2056,7 +2122,7 @@ $("fi").addEventListener("submit", async ev=>{
     const m = await sample.json(importMetaPrompt(raw, chs, o), { modelTier:"default", cache:false, signal:ctl.signal });
     if(!m || typeof m !== "object") throw {code:"invalid_json"};
     const str = v => v==null ? "" : String(v);
-    if(!o.lang) p.settings.lang = langOf({lang: str(m.language) || "English"}).name;
+    const inEnglish = /^english/i.test(str(m.language) || "English");
     p.settings.genre = str(m.genre) || "Literary";
     if(!o.gender){ const gg = str(m.narrator?.gender).toLowerCase(); p.settings.gender = gg.startsWith("w")||gg.startsWith("f") ? "a woman" : gg.startsWith("m")||gg.startsWith("h") ? "a man" : ""; }
     const titles = Array.isArray(m.chapter_titles) ? m.chapter_titles.map(str) : [];
@@ -2065,7 +2131,7 @@ $("fi").addEventListener("submit", async ev=>{
     p.plan = { title: o.title || str(m.title) || "Untitled", title_options: [o.title || str(m.title)].filter(Boolean), logline:str(m.logline), premise:"", hook:"",
       setting:str(m.setting), pov:`First person: ${narrator.name}`, voice:str(m.voice), narrator,
       characters:[{name:narrator.name, role:narrator.role, want:"", fear:"", secret:"", speech:""}, ...(Array.isArray(m.characters)?m.characters:[]).filter(c=>c && c.name && c.name!==narrator.name).map(c=>({name:str(c.name), role:str(c.role)}))],
-      chapters: chs.map((c,i)=>({ title: c.title || titles[i] || chapterLabel(p,i), summary:"", goal:"", obstacle:"", turn:"", cliffhanger:"", beats:[] })) };
+      chapters: chs.map((c,i)=>({ title: (inEnglish ? c.title || titles[i] : titles[i]) || chapterLabel(p,i), summary:"", goal:"", obstacle:"", turn:"", cliffhanger:"", beats:[] })) };
     await storeSave(p, {src:true});
   } catch(e){ setBusy(false); failed(e); render(EXAMPLE); return; }
   setBusy(false);
@@ -2098,16 +2164,83 @@ async function writeChapter(p, i){
   }
   part.done = true; storeSave(p,{chapters:[i]}); if(current===p) render(p);
   setProgress((i+1)/N);
-  if(N > 1 && i < N-1 && !p.import){
-    setStatus(`Noting what happened in chapter ${i+1}`,"busy");
+  if(p.settings.polish && !p.import && !part.polished) await polishChapter(p, i);
+  if(i < N-1 && !p.import) await noteChapter(p, i);
+}
+// Short memory of a finished chapter: what happened, and which promises to the reader were kept.
+async function noteChapter(p, i){
+  const part = p.parts[i], paid = answeredBefore(p, i);
+  const live = (p.plan.promises||[]).filter(x=>!paid.has(x.id) && x.opens<=i+1);
+  setStatus(`Noting what happened in chapter ${i+1}`,"busy");
+  ctl = new AbortController();
+  try{
+    const r = await sample.json(`Here is a chapter from a novel. Reply with only JSON: {"recap":"under 120 words: what happened, in order, how the relationships between characters stand now, the exact cliffhanger it ends on, plus any new fixed facts (names, ages, places, objects, injuries, times, money) later chapters must respect","open":["up to 4 short questions a reader is now waiting to see answered"],"answered":[numbers of the questions below that this chapter clearly answered, or nothing]}
+${live.length ? `\nQuestions:\n${live.map(x=>`${x.id}. ${x.question}`).join("\n")}\n` : ""}
+"""${cleanModelText(part.text).slice(0,60000)}"""`, { modelTier:"quick", cache:false, signal:ctl.signal });
+    if(r && typeof r.recap==="string"){
+      part.recap = r.recap;
+      part.open = (Array.isArray(r.open) ? r.open : []).filter(x=>typeof x==="string" && x.trim()).slice(0,4);
+      part.answered = (Array.isArray(r.answered) ? r.answered : []).map(Number).filter(n=>live.some(x=>x.id===n));
+      storeSave(p); if(current===p) renderPlan(p);
+    }
+  } catch(e){ if(e?.code==="cancelled" || isFatal(e) || e?.code==="rate_limited") throw e; }
+}
+
+/* ---------- natural edit: reread a finished chapter and replace only the passages that sound written by a machine ---------- */
+function chunksOf(text, max=SEG_WORDS){
+  const out = []; let cur = [], n = 0;
+  for(const para of cleanModelText(text).split(/\n{2,}/)){ const w = words(para); if(cur.length && n+w > max){ out.push(cur.join("\n\n")); cur = []; n = 0; } cur.push(para); n += w; }
+  if(cur.length) out.push(cur.join("\n\n"));
+  return out;
+}
+function polishPrompt(p, i, chunk, k, K){
+  const s = p.settings, plan = p.plan, final = i===chCount(p)-1;
+  return `You are the line editor of "${plan.title}", ${s.format==="book"?"a novel":"a story"} in ${langName(s)}, told in the first person. Reread this passage the way a picky reader would, out loud, and mark only what sounds written by a machine or lets attention drop. Leave everything that already works alone.
+
+Look for:
+- Dialogue that explains, says exactly what the person feels, or tells someone what they already know. Make it dodge, interrupt, leave things out. Each person keeps their own way of talking: ${(plan.characters||[]).filter(c=>c.speech).map(c=>`${c.name}: ${c.speech}`).join("; ") || "as in the text"}.
+- The same gesture, image, word or sentence opening used again. The same idea said twice.
+- Several sentences in a row with the same length or shape, tidy groups of three, neat closing lines at the end of paragraphs.
+- An emotion named or explained right after it was shown, and lines that sum up what a scene meant. Cut them.
+- Vague wording where one concrete detail from the scene would do.
+- Slow stretches where nothing changes: tighten them.
+${k===1 ? `- The first lines: they must start inside the moment, with no throat-clearing.\n` : ""}${k===K ? `- The last lines: ${final && s.ending!=="cliffhanger" ? "end on the image or action, with no lesson after it." : "stop on the tense moment itself. Cut any line after it that comments on it or softens it."}\n` : ""}
+Voice: ${plan.voice || "natural, honest, specific"}. Keep the first person, the tense, every event, name, number and clue. Add no new facts and no em dashes. Never use: ${BANNED_WORDS.slice(0,30).join(", ")}.
+
+PASSAGE (chapter ${i+1}${K>1?`, part ${k} of ${K}`:""}):
+"""${chunk}"""
+
+Pick the 5 to 20 changes that matter most, fewer if the passage is good. Each "original" is copied exactly from the passage, one to four sentences inside a single paragraph, and no two overlap. "rewrite" is its replacement, or an empty string to cut it.
+Reply with only a JSON array: [{"original":"","rewrite":""}]`;
+}
+const plainQuotes = t => t.replace(/[“”]/g,'"').replace(/[‘’]/g,"'");   // same length, so positions still match
+function applyEdits(text, edits){
+  let out = text, n = 0;
+  for(const e of Array.isArray(edits) ? edits : []){
+    if(!e || typeof e.original!=="string" || typeof e.rewrite!=="string") continue;
+    const from = e.original.trim(), to = cleanModelText(e.rewrite);
+    if(from.length < 8 || from===to || from.includes("\n") || from.includes("* * *") || to.length > from.length*2+80) continue;
+    const hay = plainQuotes(out), needle = plainQuotes(from), at = hay.indexOf(needle);
+    if(at < 0 || hay.indexOf(needle, at+1) >= 0) continue;   // not found, or not clear which one is meant
+    const next = out.slice(0,at) + to + out.slice(at+from.length);
+    if(words(next) < words(text)*.85) continue;   // an edit, never a cut-down version
+    out = next; n++;
+  }
+  if(n) out = out.replace(/[ \t]{2,}/g," ").replace(/ +\n/g,"\n").replace(/\n +/g,"\n").replace(/\n{3,}/g,"\n\n").trim();
+  return { text:out, n };
+}
+async function polishChapter(p, i){
+  const part = p.parts[i], chunks = chunksOf(part.text);
+  let done = 0;
+  for(let k=0; k<chunks.length; k++){
+    setStatus(`Rereading chapter ${i+1} to make it sound natural${chunks.length>1?` · part ${k+1} of ${chunks.length}`:""}`,"busy");
     ctl = new AbortController();
     try{
-      const r = await sample.json(`Here is a chapter from a novel. Reply with only JSON: {"recap":"under 120 words: what happened, in order, how the relationships between characters stand now, the exact cliffhanger it ends on, plus any new fixed facts (names, ages, places, objects, injuries, times, money) later chapters must respect"}
-
-"""${cleanModelText(part.text).slice(0,60000)}"""`, { modelTier:"quick", cache:false, signal:ctl.signal });
-      if(r && typeof r.recap==="string") { part.recap = r.recap; storeSave(p); }
-    } catch(e){ if(e?.code==="cancelled" || isFatal(e) || e?.code==="rate_limited") throw e; }
+      const r = applyEdits(chunks[k], await sample.json(polishPrompt(p,i,chunks[k],k+1,chunks.length), { modelTier:p.settings.tier, cache:false, signal:ctl.signal }));
+      if(r.n){ chunks[k] = r.text; done += r.n; part.text = chunks.join("\n\n"); storeSave(p,{chapters:[i]}); if(current===p) render(p); }
+    } catch(e){ if(e?.code==="cancelled" || isFatal(e) || e?.code==="rate_limited") throw e; }   // the first draft stays as it is
   }
+  part.polished = true; part.edits = done; storeSave(p);
 }
 
 async function run(p, all){
@@ -2116,6 +2249,7 @@ async function run(p, all){
     while(true){
       const i = nextIndex(p);
       if(i === null) break;
+      if(i>0 && !p.import && p.parts[i-1]?.text && !p.parts[i-1].recap) await noteChapter(p, i-1);   // stopped before its notes were taken
       await writeChapter(p, i);
       if(!all) break;
     }
@@ -2201,7 +2335,8 @@ $("f").addEventListener("submit", async ev=>{
   try{
     const plan = await buildPlan(s, ctl.signal);
     const str = v => v==null ? "" : String(v);
-    plan.chapters = plan.chapters.slice(0, s.chapters).map((c,i)=>({title:str(c?.title)||chapterLabel({settings:s},i), summary:str(c?.summary), goal:str(c?.goal), obstacle:str(c?.obstacle), turn:str(c?.turn), emotion:str(c?.emotion), cliffhanger:str(c?.cliffhanger), beats:Array.isArray(c?.beats)?c.beats.map(String):[]}));
+    plan.chapters = plan.chapters.slice(0, s.chapters).map((c,i)=>({title:str(c?.title)||chapterLabel({settings:s},i), summary:str(c?.summary), goal:str(c?.goal), obstacle:str(c?.obstacle), turn:str(c?.turn), emotion:str(c?.emotion), cliffhanger:str(c?.cliffhanger), cliff_kind:cliffKind(c?.cliff_kind), beats:Array.isArray(c?.beats)?c.beats.map(String):[]}));
+    plan.promises = cleanPromises(plan.promises, plan.chapters.length);
     if(!plan.title) plan.title = (plan.title_options||[])[0] || "Untitled";
     p.plan = plan; await storeSave(p);
   } catch(e){ setBusy(false); failed(e); render(EXAMPLE); return; }

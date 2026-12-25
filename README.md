@@ -2,13 +2,19 @@
 
 Twistwell writes stories and novels told in the first person ("I"), built around a strong hook, clear character dynamics, chapter cliffhangers and a fair twist. Every chapter has a number and a title, and the result is laid out like a real book with a cover. You can export it to Word or paste it into Google Docs with the layout intact.
 
-## Languages
+## Language
 
-English, Français, Español, Deutsch, Italiano, Português, Nederlands, Polski, Русский, Türkçe, Kiswahili, Bahasa Indonesia, हिन्दी, 中文 (简体), 中文 (繁體), 日本語, 한국어. The writer works natively in each language (dialogue punctuation, gender agreement, chapter headings, "The End" / "To be continued"); Chinese and Japanese lengths are counted in characters.
+Every story is written in English. "Make it mine" also accepts text in another language and translates it. Stories saved earlier in another language still open and continue in that language.
 
 ## Story craft
 
 Every plan and chapter follows eight rules: a strong opening, clear storytelling, real characters, conflict and tension, emotions and reactions, progression, pacing, and a strong ending. You choose the pace (fast, balanced, slow burn) and the ending (cliffhanger by default, or closed). "Check the story" scores a finished story on those eight points, with one concrete fix for each.
+
+### Keeping readers hooked
+
+- **Promises to the reader**: the plan lists the questions readers wait to see answered, with the chapter where each opens and pays off. After each chapter the app notes which were answered, and the next chapter keeps the others moving.
+- **Varied cliffhangers**: each chapter ends on a named kind (revelation, danger, choice, arrival, lie, reversal, temptation, loss). If two in a row match, the plan is corrected before writing.
+- **Natural edit** (on by default): each finished chapter is reread, and only stiff dialogue, repetition, flat rhythm and over-explained emotion are replaced. This adds one request per 3,000 words.
 
 ## How it works
 
