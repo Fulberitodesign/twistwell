@@ -2991,20 +2991,20 @@ $("tmList").addEventListener("click", e=>{
 });
 
 /* ---------- listen: reads chapters aloud with the device's own voices (free, nothing is sent to the writer model) ---------- */
-const LISTEN_LS = "twistwell.listen.v1";
+const LISTEN_LS = "twistwell.listen.v2";
 const synth = window.speechSynthesis && window.SpeechSynthesisUtterance ? window.speechSynthesis : null;
-const ear = { on:false, playing:false, src:"book", p:null, r:null, ch:0, list:[], n:0, bit:0, bits:[], token:0, utter:null, timer:0, rate:1.25, voice:"" };
+const ear = { on:false, playing:false, src:"book", p:null, r:null, ch:0, list:[], n:0, bit:0, bits:[], token:0, utter:null, timer:0, rate:1, voice:"" };
 try{ const x = JSON.parse(localStorage.getItem(LISTEN_LS)||"{}"); if(Number(x.rate)>=.5 && Number(x.rate)<=3) ear.rate = Number(x.rate); if(typeof x.voice==="string") ear.voice = x.voice; }catch{}
 const earSave = () => { try{ localStorage.setItem(LISTEN_LS, JSON.stringify({rate:ear.rate, voice:ear.voice})); }catch{} };
 const earCode = () => ear.src==="truth" ? langOf({lang:truthLang(ear.r)}).code : L(ear.p).code;
 
 // Short stretches: some browsers stop in the middle of a long one, and pausing goes back to the start of the stretch.
-function speechBits(text){
+function speechBits(text, max=230){
   const out = []; let cur = "";
   for(const w of String(text).split(/\s+/).filter(Boolean)){
     cur += (cur ? " " : "") + w;
     const stop = /[.!?…:]["”’)]*$/.test(w) && !/^["“(]*(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|No)\.$/.test(w);
-    if((stop && cur.length > 60) || (cur.length > 180 && /[,;—]["”’)]*$/.test(w)) || cur.length > 230){ out.push(cur); cur = ""; }
+    if((stop && cur.length > 60) || (cur.length > max*.6 && /[,;—]["”’)]*$/.test(w)) || cur.length > max){ out.push(cur); cur = ""; }
   }
   if(cur) out.push(cur);
   return out;
@@ -3014,14 +3014,82 @@ function earVoices(){
   const score = v => (/natural|premium|enhanced|neural/i.test(v.name)?4:0) + (/google|samantha|daniel|aaron|ava/i.test(v.name)?2:0) + (v.default?1:0);
   return (synth?.getVoices()||[]).filter(v=>v.lang.toLowerCase().replace("_","-").startsWith(code)).sort((a,b)=>score(b)-score(a));
 }
+/* ---------- the two narrator voices: they run on this device, from files published next to the page ---------- */
+const NARRATORS = {john:"John", kristin:"Kristin"};
+const nv = { ok: !!window.Worker && !document.querySelector('script[src="shim.js"]'), worker:null, ctx:null, clips:new Map(), queue:[], now:null, seq:0, source:null, share:{} };   // the Netlify copy has no voice files
+const nvName = () => { const v = $("earVoice").value; return v.startsWith("nv:") ? v.slice(3) : ""; };
+function nvPump(){
+  if(nv.now || !nv.queue.length) return;
+  if(!nv.worker){
+    try{ nv.worker = new Worker(new URL("voice/worker.js", document.baseURI), {type:"module"}); }catch(e){ return nvDown(e); }
+    nv.worker.onerror = nvDown;
+    nv.worker.onmessage = ({data:m}) => {
+      if(m.type==="progress"){ nv.share[m.name] = m.share; earWaiting(); return; }
+      const job = nv.now; if(!job || job.id!==m.id) return; nv.now = null;
+      if(m.type==="clip") job.ok(m); else job.no(new Error(m.message));
+      nvPump();
+    };
+  }
+  const j = nv.now = nv.queue.shift(); nv.worker.postMessage({id:j.id, name:j.name, text:j.text, slow:j.slow});
+}
+function nvDown(e){ e?.preventDefault?.(); const all = [nv.now, ...nv.queue].filter(Boolean); nv.now = null; nv.queue = []; nv.worker?.terminate(); nv.worker = null; all.forEach(j=>j.no(new Error("worker"))); }
+function nvClip(name, text){
+  const slow = 1.1/ear.rate, key = [name, slow, text].join("|");
+  if(!nv.clips.has(key)){
+    const c = new Promise((ok, no)=>nv.queue.push({id:++nv.seq, key, name, text, slow, ok, no}));
+    c.catch(()=>nv.clips.delete(key)); nv.clips.set(key, c);
+    if(nv.clips.size > 12) nv.clips.delete(nv.clips.keys().next().value);
+    nvPump();
+  }
+  return nv.clips.get(key);
+}
+// forget what was being prepared for a place the listener has left
+function nvForget(keep){ nv.queue = nv.queue.filter(j=>{ if(keep.includes(j.text)) return true; nv.clips.delete(j.key); j.no(new Error("stale")); return false; }); }
+function nvAhead(){
+  const out = ear.bits.slice(ear.bit, ear.bit+3);
+  for(let n=ear.n+1; out.length<3 && n<ear.list.length; n++) if(ear.list[n]!=="* * *") out.push(...speechBits(ear.list[n], 150).slice(0, 3-out.length));
+  return out;
+}
+function earWaiting(){
+  if(!ear.on || !ear.playing || !nv.wait) return;
+  const n = nvName(), s = nv.share[n];
+  $("earWhat").textContent = s!==undefined && s<1 ? `Downloading ${NARRATORS[n]}'s voice, first time only · ${Math.floor(s*100)}%` : `${NARRATORS[n]||"The voice"} is getting ready…`;
+}
+async function nvSay(name, my){
+  const list = nvAhead(); nvForget(list);
+  const first = nvClip(name, list[0]); list.slice(1).forEach(t=>nvClip(name, t));
+  nv.wait = true; const slow = setTimeout(()=>{ if(my===ear.token) earWaiting(); }, 400);
+  let clip; try{ clip = await first; }catch(e){
+    clearTimeout(slow); if(my!==ear.token) return; nv.wait = false;
+    if(!synth) return earFail();
+    nv.ok = false; ear.voice = ""; fillVoices(); setStatus(`${NARRATORS[name]}'s voice couldn't load here, so your device's voice is reading.`,"err"); return earSay();
+  }
+  clearTimeout(slow); if(my!==ear.token) return; nv.wait = false; earInfo();
+  const buf = nv.ctx.createBuffer(1, clip.pcm.length, clip.rate); buf.copyToChannel(clip.pcm, 0);
+  const s = nv.source = nv.ctx.createBufferSource(); s.buffer = buf; s.connect(nv.ctx.destination);
+  s.onended = () => { if(my!==ear.token) return; nv.source = null; const end = ear.bit+1 >= ear.bits.length;
+    ear.timer = setTimeout(()=>{ if(my!==ear.token) return; if(end){ ear.n++; ear.bit = 0; } else ear.bit++; earSay(); }, (end ? 420 : 180)/ear.rate); };
+  s.start();
+}
+
 function fillVoices(){
   if(!ear.on) return;
   const vs = earVoices(), el = $("earVoice");
-  el.innerHTML = vs.map(v=>`<option value="${escHtml(v.voiceURI)}">${escHtml(v.name.replace(/^Microsoft |^Google /,""))} (${escHtml(v.lang)})</option>`).join("") || `<option value="">Device voice</option>`;
-  if(vs.some(v=>v.voiceURI===ear.voice)) el.value = ear.voice;
+  const mine = nv.ok && earCode().startsWith("en") ? Object.entries(NARRATORS).map(([k,n])=>`<option value="nv:${k}">${n}, narrator</option>`).join("") : "";
+  const theirs = vs.map(v=>`<option value="${escHtml(v.voiceURI)}">${escHtml(v.name.replace(/^Microsoft |^Google /,""))} (${escHtml(v.lang)})</option>`).join("") || (synth ? `<option value="">Device voice</option>` : "");
+  el.innerHTML = mine ? mine + (theirs ? `<optgroup label="Your device's voices">${theirs}</optgroup>` : "") : theirs;
+  if([...el.options].some(o=>o.value===ear.voice && ear.voice)) el.value = ear.voice;
+  else if(mine) el.value = "nv:"+narratorFor();
 }
 if(synth?.addEventListener) synth.addEventListener("voiceschanged", fillVoices); else if(synth) synth.onvoiceschanged = fillVoices;
 
+// John for a man telling the story, Kristin for a woman, until the listener picks one
+function narratorFor(){
+  const p = ear.p; if(!p) return "john";
+  const g = p.settings?.gender || ""; if(g) return g==="a woman" ? "kristin" : "john";
+  const s = [p.settings?.pov, p.plan?.pov, p.plan?.arc, p.plan?.premise].join(" "), n = re => (s.match(re)||[]).length;
+  return n(/\b(she|her|woman|girl|wife|bride|daughter)\b/gi) > n(/\b(he|his|him|man|boy|husband|son)\b/gi) ? "kristin" : "john";
+}
 const earBox = () => ear.src==="truth" ? document.querySelector("#truthOut .tmprose .chapter") : $("ch-"+ear.ch);
 const earEls = () => [...(earBox()?.children||[])].filter(x=>x.tagName==="P");
 function earPaint(scroll){
@@ -3041,7 +3109,7 @@ function earInfo(){
   if(ear.src==="book"){ const m = ear.p.marks||[]; $("earMark").textContent = isMarked(ear.p, ear.ch, ear.list[ear.n]) ? "Unmark" : "Mark to fix";
     $("earMarks").hidden = !m.length; $("earMarks").textContent = `Copy ${m.length} marked`; } else $("earMarks").hidden = true;
 }
-function earHush(){ ear.token++; clearTimeout(ear.timer); if(synth && (synth.speaking || synth.pending || synth.paused)){ synth.cancel(); return true; } return false; }
+function earHush(){ ear.token++; clearTimeout(ear.timer); nv.wait = false; if(nv.source){ const s = nv.source; nv.source = null; s.onended = null; try{ s.stop(); }catch{} } if(synth && (synth.speaking || synth.pending || synth.paused)){ synth.cancel(); return true; } return false; }
 function earSay(){
   const hushed = earHush(), my = ear.token;
   earPaint(true); earInfo();
@@ -3049,8 +3117,10 @@ function earSay(){
   if(ear.n >= ear.list.length) return earNextChapter();
   const text = ear.list[ear.n];
   if(text==="* * *"){ ear.timer = setTimeout(()=>{ if(my===ear.token){ ear.n++; ear.bit = 0; earSay(); } }, 700); return; }
-  ear.bits = speechBits(text);
+  const own = nvName();
+  ear.bits = speechBits(text, own ? 150 : 230);
   if(ear.bit >= ear.bits.length){ ear.n++; ear.bit = 0; return earSay(); }
+  if(own) return void nvSay(own, my);
   const u = new SpeechSynthesisUtterance(ear.bits[ear.bit]); ear.utter = u;   // kept, or some browsers drop it before it ends
   const v = earVoices().find(x=>x.voiceURI===$("earVoice").value); if(v) u.voice = v;
   u.lang = v?.lang || earCode(); u.rate = ear.rate;
@@ -3072,7 +3142,8 @@ function earNextChapter(){
 }
 function earLoad(ch){ ear.ch = ch; ear.n = 0; ear.bit = 0; ear.list = paraList(ear.src==="truth" ? (ear.r.showOriginal ? ear.r.original : ear.r.edited) : ear.p.parts[ch].text); }
 function earOpen(src, obj, ch=0, n=0){
-  if(!synth){ setStatus("This app has no reading voice. Open this page in Chrome, Edge or Safari to listen.","err"); return; }
+  if(nv.ok){ try{ nv.ctx ||= new (window.AudioContext||window.webkitAudioContext)(); nv.ctx.resume(); }catch{ nv.ok = false; } }   // sound has to start inside the tap
+  if(!synth && !(nv.ok && langOf(src==="truth" ? {lang:truthLang(obj)} : obj.settings).code.startsWith("en"))){ setStatus("This app has no reading voice. Open this page in Chrome, Edge or Safari to listen.","err"); return; }
   earHush(); ear.on = ear.playing = true; ear.src = src; ear.p = src==="book" ? obj : null; ear.r = src==="truth" ? obj : null;
   earLoad(ch); ear.n = n; $("ear").hidden = false; document.body.classList.add("listening");
   fillVoices(); $("earRate").value = String(ear.rate); earSay();
@@ -3099,7 +3170,7 @@ $("earMarks").addEventListener("click", async ()=>{
   try{ await navigator.clipboard.writeText(`${p.plan?.title||"Story"}: passages to fix\n\n` + m.map(x=>`${chapterLabel(p,x.ch)}:\n${x.text}`).join("\n\n")); setStatus("Marked passages copied"); $("earMarks").textContent = "Copied"; }
   catch{ setStatus("Copying isn't allowed here. The marked passages are underlined in the text.","err"); }
 });
-$("earPlay").addEventListener("click", ()=>{ ear.playing = !ear.playing; if(ear.playing) earSay(); else { earHush(); earInfo(); } });
+$("earPlay").addEventListener("click", ()=>{ ear.playing = !ear.playing; if(ear.playing){ nv.ctx?.resume(); earSay(); } else { earHush(); earInfo(); } });
 $("earBack").addEventListener("click", ()=>earMove(-1));
 $("earFwd").addEventListener("click", ()=>earMove(1));
 $("earClose").addEventListener("click", earClose);

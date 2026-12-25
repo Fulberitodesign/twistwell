@@ -28,6 +28,8 @@ An honest review and edit of one chapter (pasted, imported or taken from History
 
 "Listen" reads a chapter aloud with the voices of the browser or device (free, no request to the writer model). The paragraph being read is highlighted; click another to jump there. Speed goes from 0.8× to 2×. "Mark to fix" keeps a passage with the story, and the marked list can be copied. It also reads the edited chapter in Truth Mode.
 
+The claude.ai page also has two narrator voices, John and Kristin, that run on the listener's device. They are Piper voices made from public domain recordings (`en_US-john-medium`, `en_US-kristin-medium`), halved in size with `voices/shrink.py`, with `voices/worker.js`, `phonemizer` and `onnxruntime-web` next to them in a `voice/` folder. The files are too heavy for this repository, so the Netlify copy uses the device's voices.
+
 ## How it works
 
 - `public/` holds the website: `index.html` is the app and `shim.js` connects it to the server.
