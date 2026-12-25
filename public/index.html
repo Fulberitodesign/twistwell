@@ -202,6 +202,8 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
 .pubrow .hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin:-2px 0 2px}
 .pubhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .revscore{font-family:var(--mono);font-weight:500}.revscore.low{color:#B4442A}
+#openNow{border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:0 0 18px}#openNow[hidden]{display:none}
+#openNow b{display:block;font-size:17px;line-height:1.25;margin:4px 0}#openNow .note{margin:0 0 10px}
 /* Truth Mode takes over the page on the right */
 main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{display:none}
 #truthOut{max-width:66ch;margin:0 auto;font-size:15px;line-height:1.55}
@@ -234,6 +236,11 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
     </div>
 
     <div id="pane-write" role="tabpanel" aria-labelledby="tab-write">
+    <div id="openNow" hidden>
+      <span class="label">Open now</span><b id="openTitle"></b>
+      <p class="note">The form shows this story's settings. Changing them here doesn't change the story.</p>
+      <div class="kitrow"><button type="button" class="btn small" id="openGo">Go to the story</button><button type="button" class="btn small" id="openNew">Start a new story</button></div>
+    </div>
     <form id="f" novalidate>
       <fieldset>
         <span class="label">Format</span>
@@ -1168,7 +1175,7 @@ async function storeInit(){
       db = null;
     }
   }
-  if(!db){ history = readLocal(); $("hnote").textContent = "Saved in this browser only."; }
+  if(!db){ history = readLocal(); $("hnote").textContent = "Saved in this browser only. Stories saved to your Claude account don't appear here: open this page on claude.ai, signed in."; }
   history.sort((a,b)=>(b.updated||0)-(a.updated||0));
   renderHistory();
 }
@@ -1345,13 +1352,13 @@ $("hlist").addEventListener("click", async e=>{
   const p = id==="example" ? EXAMPLE : history.find(x=>x.id===id);
   if(!p) return;
   if(e.target.closest(".del")){
-    if(li.dataset.confirm){ if(current===p) render(EXAMPLE); await storeDelete(p); }
+    if(li.dataset.confirm){ if(current===p){ render(EXAMPLE); closeOpenNow(); } await storeDelete(p); }
     else { li.dataset.confirm="1"; e.target.textContent="sure?"; setTimeout(()=>{ if(li.isConnected){ delete li.dataset.confirm; e.target.textContent="delete"; } },3000); }
     return;
   }
   if(!e.target.closest(".open")) return;
   if(!p.loaded){ setStatus("Opening…","busy"); try{ await storeLoad(p); }catch{ setStatus("Couldn't open that one just now. Try again.","err"); return; } }
-  render(p); setStatus("Ready"); setProgress(null);
+  render(p); fillForm(p); setStatus("Ready"); setProgress(null);
   if(matchMedia("(max-width:900px)").matches) document.querySelector("main.page").scrollIntoView({block:"start"});
 });
 function showTab(which){
@@ -1418,7 +1425,7 @@ function updateCalc(){
     el.textContent = `${s.chapters} × ${fmtN(Math.round(per))} words = ${fmtN(s.words)} words · about ${time} of reading`;
     el.className = "calc";
   }
-  $("go").textContent = s.delivery==="one" && s.chapters>1 ? "Plan it, write chapter 1" : s.format==="book" ? "Plan and write the book" : "Plan and write the story";
+  $("go").textContent = !$("openNow").hidden ? "Start another story with these settings" : s.delivery==="one" && s.chapters>1 ? "Plan it, write chapter 1" : s.format==="book" ? "Plan and write the book" : "Plan and write the story";
   updateTools();
 }
 const num = id => Math.round(Number($(id).value));
@@ -1435,6 +1442,41 @@ document.querySelectorAll('input[name="format"]').forEach(r=>r.addEventListener(
   updateCalc();
 }));
 $("presets").addEventListener("click", e=>{ const b = e.target.closest("button[data-w]"); if(!b) return; $("words").value = b.dataset.w; $("perch").value = Math.round(Number(b.dataset.w)/Math.max(1,num("chapters"))); updateCalc(); });
+
+/* ---------- the open story's settings, shown in the form ---------- */
+let formTouched = false;
+for(const ev of ["input","change","click"]) $("f").addEventListener(ev, ()=>{ formTouched = true; });
+function closeOpenNow(){ $("openNow").hidden = true; updateCalc(); }
+function fillForm(p){
+  const s = p?.settings;
+  if(!s || p.import || !p.plan){ closeOpenNow(); return; }
+  const pick = (id, v) => { const el = $(id); if([...el.options].some(o=>o.value===v)) el.value = v; };
+  $(s.format==="book" ? "fmt-book" : "fmt-story").checked = true;
+  $(s.delivery==="one" ? "del-one" : "del-all").checked = true;
+  $("chapters").value = s.chapters; $("words").value = s.words; $("perch").value = Math.round(s.words/s.chapters);
+  $("style").value = s.style || "goodnovel"; pick("genre", s.genre); $("twist").value = ""; pick("twist", s.twist);
+  pick("ending", s.ending); pick("pace", s.pace); pick("tier", s.tier);
+  $("premise").value = s.premise || p.plan.premise || ""; $("pov").value = s.pov || ""; $("gender").value = ""; pick("gender", s.gender);
+  if(s.polish !== undefined) $("polish").checked = !!s.polish;
+  chosenTwist = s.twistIdea || ""; chosenHooks = s.hooks || null; chosenTitle = "";
+  $("openTitle").textContent = p.plan.title || "Untitled"; $("openNow").hidden = false; $("ideas").hidden = true;
+  updateCalc();
+}
+$("openGo").addEventListener("click", ()=>document.querySelector("main.page").scrollIntoView({block:"start",behavior:"smooth"}));
+$("openNew").addEventListener("click", ()=>{
+  if(busy) return;
+  $("f").reset(); chosenTwist = ""; chosenHooks = null; chosenTitle = ""; $("ideas").hidden = true;
+  closeOpenNow(); render(EXAMPLE); setStatus("Ready"); setProgress(null);
+});
+// On arrival, open the story worked on last, unless the writer has already started something.
+async function openLatest(){
+  const p = history.find(x=>x.plan);
+  const free = () => current===EXAMPLE && !busy && !formTouched && !$("pane-write").hidden;
+  if(!p || !free()) return;
+  try{ await storeLoad(p); }catch{ return; }
+  if(!free() || !history.includes(p)) return;
+  render(p); fillForm(p);
+}
 
 /* ---------- premises ---------- */
 let chosenTwist = "", chosenHooks = null, chosenTitle = "";
@@ -2386,7 +2428,7 @@ $("f").addEventListener("submit", async ev=>{
   ev.preventDefault(); if(busy || !sample || !settingsValid()) return;
   const s = readSettings();
   const p = { id:"p"+Date.now().toString(36), settings:s, plan:null, cover:null, coverImg:null, imgPrompt:null, parts:[], created:Date.now(), updated:Date.now(), loaded:true };
-  setBusy(true); render(p);
+  closeOpenNow(); setBusy(true); render(p);
   setStatus("Planning the hook, characters, chapters and twist","busy"); setProgress(0);
   ctl = new AbortController();
   try{
@@ -2929,7 +2971,7 @@ $("tmList").addEventListener("click", e=>{
 
 /* ---------- boot ---------- */
 updateCalc(); render(EXAMPLE);
-storeInit().then(truthInit); renderTruth();
+storeInit().then(()=>{ truthInit(); return openLatest(); }); renderTruth();
 (async ()=>{
   try { downloads = await window.claude?.use?.("downloads"); } catch { downloads = null; }
   updateTools(); renderCover(current);
