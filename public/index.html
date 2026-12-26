@@ -1127,14 +1127,20 @@ async function storeSave(p, opts={}){
   if(!history.includes(p)) history.unshift(p);
   renderHistory();
   if(!db){ lsSave(); return; }
-  const col = db.collection("data/users/"+uid);
-  const jobs = [queued("p_"+p.id, ()=>col.doc("p_"+p.id).set(JSON.parse(JSON.stringify(metaOf(p)))))];
-  for(const i of (opts.chapters||[])){ const x = p.parts[i]; if(!x) continue;
-    jobs.push(queued(`c_${p.id}_${i}`, ()=>col.doc(`c_${p.id}_${i}`).set({kind:"chapter", pid:p.id, i, text:x.text||""}))); }
-  if(opts.src) p.parts.forEach((x,i)=>{ if(x?.src) jobs.push(queued(`s_${p.id}_${i}`, ()=>col.doc(`s_${p.id}_${i}`).set({kind:"source", pid:p.id, i, text:x.src}))); });
-  if(opts.img) jobs.push(queued("i_"+p.id, ()=> p.coverImg ? col.doc("i_"+p.id).set({kind:"image", pid:p.id, data:p.coverImg}) : col.doc("i_"+p.id).delete()));
+  const col = db.collection("data/users/"+uid), id = p.id, meta = JSON.parse(JSON.stringify(metaOf(p)));
+  // Never write over a version this page hasn't seen: look first, then save the chapters, then the story itself.
+  const look = queued("p_"+id, async ()=>{ const d = await col.doc("p_"+id).get(); if(d?.exists && !isKnown(p, d.data().updated)) throw {code:"newer", meta:d.data()}; });
+  const put = (key, fn) => queued(key, async ()=>{ await look; return fn(); });
+  const jobs = [];
+  for(const i of (opts.chapters||[])){ const x = p.parts[i]; if(!x) continue; const text = x.text||"";
+    jobs.push(put(`c_${id}_${i}`, ()=>col.doc(`c_${id}_${i}`).set({kind:"chapter", pid:id, i, text}))); }
+  if(opts.src) p.parts.forEach((x,i)=>{ if(x?.src){ const text = x.src; jobs.push(put(`s_${id}_${i}`, ()=>col.doc(`s_${id}_${i}`).set({kind:"source", pid:id, i, text}))); } });
+  if(opts.img){ const data = p.coverImg; jobs.push(put("i_"+id, ()=> data ? col.doc("i_"+id).set({kind:"image", pid:id, data}) : col.doc("i_"+id).delete())); }
+  const first = jobs.slice();
+  jobs.push(queued("p_"+id, async ()=>{ await look; await Promise.all(first); know(p, meta.updated); await col.doc("p_"+id).set(meta); }));
   try{ await Promise.all(jobs); }
   catch(e){
+    if(e?.code==="newer"){ await keepNewer(p, id, e.meta, opts); return; }
     if(e?.code==="invalid_argument" || e?.code==="revoked" || e?.code==="not_granted"){
       // this visitor can't save to the account store: keep their history in this browser instead
       db = null; history.forEach(x=>{ if(!x.loaded) x.loaded = true; }); lsSave();
@@ -1143,9 +1149,62 @@ async function storeSave(p, opts={}){
     }
     setStatus(e?.code==="quota_exceeded" ? "Your history storage is full. Delete some old stories to keep saving." : "Couldn't save to your history just now. It will retry on the next change.","err"); }
 }
+/* The same story can be changed from another tab, another device or by Claude in a chat.
+   `known` holds, for each story in memory, the save stamps it was read from or written with; any other stamp means a newer version exists. */
+const known = new WeakMap();
+const know = (p, stamp) => { if(!known.has(p)) known.set(p, new Set()); known.get(p).add(stamp||0); return p; }, isKnown = (p, stamp) => !!known.get(p)?.has(stamp||0);
+async function keepNewer(p, id, meta, opts){
+  if(p.id !== id){ await storeSave(p, opts); return; }   // an earlier save already moved this one to its own copy
+  if(!busy && !opts.chapters?.length && !opts.src){       // a small change: show the newer version instead
+    try{ await takeLatest(p, meta); setStatus("This story had a newer version, so it was loaded. Make that last change again."); }
+    catch{ setStatus("This story has a newer version. Reload the page to see it.","err"); }
+    return;
+  }
+  // new writing: keep both, so nothing is lost
+  p.id = "p"+Date.now().toString(36)+"b"; p.created = Date.now();
+  if(p.plan) p.plan.title = (p.plan.title||"Untitled")+" (second copy)";
+  history.push(fromMeta(meta));
+  await storeSave(p, {chapters:p.parts.map((x,i)=>x?.text?i:-1).filter(i=>i>=0), src:!!p.import, img:!!p.coverImg});
+  if(current===p){ $("title").textContent = p.plan?.title || $("title").textContent; watchStory(p); }
+  setStatus("This story was also changed somewhere else. Both versions are kept in your history.", busy?"busy":"");
+}
+async function takeLatest(p, meta){
+  const id = p.id, n = fromMeta(meta); await storeLoad(n);
+  if(busy || p.id !== id) return false;
+  Object.assign(p, n); know(p, p.updated);
+  if(current===p){
+    if(ear.on && ear.p===p) earClose();
+    const y = scrollY; render(p); if(!formTouched) fillForm(p); scrollTo(0, y);
+  } else renderHistory();
+  return true;
+}
+let taking = null;
+async function newerSeen(p, meta){
+  if(!db || busy || !p.loaded || !meta || isKnown(p, meta.updated)) return;
+  if(taking) return taking;
+  taking = takeLatest(p, meta).then(ok=>{ if(ok && current===p) setStatus("This story was updated somewhere else. You're looking at the latest version."); }).catch(()=>{}).finally(()=>{ taking = null; });
+  return taking;
+}
+async function checkLatest(p=current){
+  if(!db || busy || p.example || !p.loaded) return;
+  try{ const d = await db.collection("data/users/"+uid).doc("p_"+p.id).get(); if(d?.exists) await newerSeen(p, d.data()); }catch{}
+}
+let watching = "", unwatch = null;
+function watchStory(p){
+  const id = db && !p.example ? p.id : ""; if(id===watching) return;
+  try{ unwatch?.(); }catch{} unwatch = null; watching = id; if(!id) return;
+  try{ unwatch = db.collection("data/users/"+uid).doc("p_"+id).onSnapshot(d=>{ if(watching===id && current.id===id && d?.exists) newerSeen(current, d.data()); }, ()=>{ if(watching===id){ watching = ""; unwatch = null; } }); }
+  catch{}
+}
+addEventListener("focus", ()=>checkLatest());
+addEventListener("pageshow", ()=>checkLatest());
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) checkLatest(); });
+
 async function storeLoad(p){
   if(p.loaded || !db) { p.loaded = true; return; }
   const col = db.collection("data/users/"+uid);
+  const m = await col.doc("p_"+p.id).get();   // the list may be older than what is saved now
+  if(m?.exists){ if(!isKnown(p, m.data().updated)) Object.assign(p, fromMeta(m.data())); know(p, m.data().updated); }
   const n = p.parts.length;
   const snaps = await Promise.all([...Array.from({length:n},(_,i)=>col.doc(`c_${p.id}_${i}`).get()), p.hasImg ? col.doc("i_"+p.id).get() : Promise.resolve(null)]);
   for(let i=0;i<n;i++){ const d = snaps[i]?.exists ? snaps[i].data() : null; if(p.parts[i]) p.parts[i].text = d?.text || ""; }
@@ -1166,8 +1225,8 @@ async function storeDelete(p){
   try{ await Promise.all(jobs); }catch{}
 }
 function fromMeta(m){
-  return { id:m.id, import:!!m.import, settings:m.settings, plan:m.plan, cover:m.cover?sanitizeCover(m.cover):null, imgPrompt:m.imgPrompt||null, publish:m.publish||null, gn:m.gn||null, review:m.review||null, marks:Array.isArray(m.marks)?m.marks:[], hasImg:!!m.hasImg, coverImg:null,
-    parts:(m.parts||[]).map(x=>x?({...x, text:undefined}):null), created:m.created||0, updated:m.updated||0, loaded:false };
+  return know({ id:m.id, import:!!m.import, settings:m.settings, plan:m.plan, cover:m.cover?sanitizeCover(m.cover):null, imgPrompt:m.imgPrompt||null, publish:m.publish||null, gn:m.gn||null, review:m.review||null, marks:Array.isArray(m.marks)?m.marks:[], hasImg:!!m.hasImg, coverImg:null,
+    parts:(m.parts||[]).map(x=>x?({...x, text:undefined}):null), created:m.created||0, updated:m.updated||0, loaded:false }, m.updated);
 }
 function readLocal(){
   const out = [];
@@ -1270,7 +1329,7 @@ function renderCover(p){
 }
 
 function render(p){
-  current = p;
+  current = p; watchStory(p);
   const plan = p.plan || {}, s = p.settings;
   $("kind").textContent = kindLabel(p);
   $("title").textContent = plan.title || (busy ? (fr(p)?"Préparation…":"Planning…") : p.example ? "Your story starts here" : "Untitled");
@@ -1426,7 +1485,7 @@ function failed(e){
   setStatus(errCopy(e),"err");
   if(isFatal(e)){ sample = null; $("avail").textContent = errCopy(e); }
 }
-function setBusy(b){ busy = b; updateTools(); }
+function setBusy(b){ busy = b; updateTools(); if(!b) setTimeout(checkLatest, 500); }
 
 /* ---------- settings: chapters × words per chapter = total ---------- */
 function readSettings(){
