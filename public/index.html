@@ -244,8 +244,8 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
     <div id="pane-write" role="tabpanel" aria-labelledby="tab-write">
     <div id="openNow" hidden>
       <span class="label">Open now</span><b id="openTitle"></b>
-      <p class="note">The form shows this story's settings. Changing them here doesn't change the story.</p>
-      <div class="kitrow"><button type="button" class="btn small" id="openGo">Go to the story</button><button type="button" class="btn small" id="openNew">Start a new story</button></div>
+      <p class="note" id="openNote" role="status">The form shows this story's settings. Changing them here doesn't change the story.</p>
+      <div class="kitrow"><button type="button" class="btn small" id="openListen">Listen</button><button type="button" class="btn small" id="openCopy">Copy whole story</button><button type="button" class="btn small" id="openDocx">Download Word (.docx)</button><button type="button" class="btn small" id="openGo">Go to the story</button><button type="button" class="btn small" id="openNew">Start a new story</button></div>
     </div>
     <form id="f" novalidate>
       <fieldset>
@@ -453,7 +453,7 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
         <button class="btn small" id="clean" type="button" hidden>Clean flagged phrases</button>
         <button class="btn small" id="again" type="button" hidden>Rewrite last chapter</button>
         <button class="btn small" id="listen" type="button" hidden>Listen</button>
-        <button class="btn small" id="copy" type="button">Copy with layout</button>
+        <button class="btn small" id="copy" type="button">Copy whole story</button>
         <button class="btn small" id="dlDocx" type="button" hidden>Download Word (.docx)</button>
         <button class="btn small" id="dl" type="button" hidden>Download web page</button>
         <span class="flags" id="flags"></span>
@@ -775,7 +775,8 @@ function langOf(s){
 }
 const L = p => langOf(p.settings);
 const langName = s => langOf(s).en;
-const endLabel = p => p.settings?.ending==="cliffhanger" ? L(p).cont : L(p).end;
+// a finished story that ends on a cliffhanger gets no closing line: "To be continued" read as if chapters were missing
+const endLabel = p => p.settings?.ending==="cliffhanger" ? "" : L(p).end;
 function langRules(s){
   const l = langOf(s);
   if(l.en==="English") return "";
@@ -1290,7 +1291,7 @@ function render(p){
     }).join("");
   }
   $("prose").innerHTML = p.parts.map((x,i)=> x && (x.text || !p.import) ? `<section class="chapter" id="ch-${i}">${chapterSectionHtml(p,i,false)}</section>` : "").join("");
-  $("theend").hidden = !isComplete(p);
+  $("theend").hidden = !isComplete(p) || !endLabel(p);
   $("theend").textContent = endLabel(p);
   paintMarks(p); earSync();
   renderPublish(p);
@@ -1326,7 +1327,7 @@ function updateTools(){
   $("again").hidden = busy || !has || p.example;
   $("again").textContent = isMulti(p) ? "Rewrite last chapter" : "Rewrite story";
   $("dl").hidden = $("dlDocx").hidden = busy || !has || !downloads;
-  $("copy").hidden = busy || !has; $("listen").hidden = !has;
+  $("copy").hidden = busy || !has; $("listen").hidden = !has; $("openListen").hidden = !has; $("openCopy").hidden = $("copy").hidden; $("openDocx").hidden = $("dlDocx").hidden;
   ["next","rest","clean","again"].forEach(id=>$(id).disabled = !canWork);
   $("go").disabled = busy || !sample || !settingsValid();
   $("tmGo").disabled = busy || !sample; $("tmPick").disabled = busy;
@@ -1479,7 +1480,7 @@ function fillForm(p){
   $("premise").value = s.premise || p.plan.premise || ""; $("pov").value = s.pov || ""; $("gender").value = ""; pick("gender", s.gender);
   if(s.polish !== undefined) $("polish").checked = !!s.polish;
   chosenTwist = s.twistIdea || ""; chosenHooks = s.hooks || null; chosenTitle = "";
-  $("openTitle").textContent = p.plan.title || "Untitled"; $("openNow").hidden = false; $("ideas").hidden = true;
+  $("openNote").textContent = "The form shows this story's settings. Changing them here doesn't change the story."; $("openTitle").textContent = p.plan.title || "Untitled"; $("openNow").hidden = false; $("ideas").hidden = true;
   updateCalc();
 }
 $("openGo").addEventListener("click", ()=>document.querySelector("main.page").scrollIntoView({block:"start",behavior:"smooth"}));
@@ -2518,7 +2519,7 @@ function manuscriptText(p){
   L.push(kindLabel(p).toUpperCase(), "", plan.title||"Untitled", "", plan.logline||"", "", "");
   if(isMulti(p)){ L.push(langOf(p.settings).contents.toUpperCase(),""); plan.chapters.forEach((c,i)=>L.push(`${chapterLabel(p,i)}: ${c.title}`)); L.push("",""); }
   p.parts.forEach((x,i)=>{ if(!x?.text) return; L.push(chapterLabel(p,i).toUpperCase(), plan.chapters?.[i]?.title||"", ""); L.push(sceneMarks(x.text), "", ""); });
-  if(isComplete(p)) L.push(endLabel(p).toUpperCase());
+  if(isComplete(p) && endLabel(p)) L.push(endLabel(p).toUpperCase());
   return L.join("\n");
 }
 // HTML with inline styles that Google Docs, Word, Pages and Notion keep when pasted
@@ -2541,27 +2542,47 @@ function richHtml(p, img){
     let first = true;
     for(const para of paraList(x.text)){
       if(para==="* * *"){ out.push(`<p style="${F}text-align:center;font-size:12pt;margin:12pt 0">${SCENE_MARK}</p>`); first = true; continue; }
-      out.push(`<p style="${F}font-size:12pt;line-height:1.6;margin:0;text-align:justify;text-indent:${first?"0":"0.3in"}">${escHtml(para)}</p>`);
+      out.push(`<p style="font-family:Georgia;font-size:12pt;line-height:1.6;margin:0;text-align:justify${first?"":";text-indent:.3in"}">${escHtml(para)}</p>`);
       first = false;
     }
   });
-  if(isComplete(p)) out.push(`<p style="${F}text-align:center;font-size:10pt;letter-spacing:4px;color:#777;margin:36pt 0">${escHtml(endLabel(p).toUpperCase())}</p>`);
+  if(isComplete(p) && endLabel(p)) out.push(`<p style="${F}text-align:center;font-size:10pt;letter-spacing:4px;color:#777;margin:36pt 0">${escHtml(endLabel(p).toUpperCase())}</p>`);
   return `<div>${out.join("")}</div>`;
 }
-$("copy").addEventListener("click", ()=>{
-  const html = richHtml(current, coverJpeg()), text = manuscriptText(current);
+// chapters that are written but whose text isn't on this page (a load that was cut short)
+const missingText = p => p.parts.map((x,i)=>x?.done && !x.text?.trim() ? i : -1).filter(i=>i>=0);
+function copyLabels(txt){ $("copy").textContent = txt || "Copy whole story"; $("openCopy").textContent = txt || "Copy whole story"; }
+let copyTimer = 0;
+$("copy").addEventListener("click", async ()=>{
+  const p = current, note = (m, bad)=>{ setStatus(m, bad?"err":""); $("openNote").textContent = m; };
+  if(missingText(p).length){
+    note("Some chapters weren't loaded yet. Loading them…");
+    p.loaded = false; try{ await storeLoad(p); }catch{}
+    if(current===p) render(p);
+    const m = missingText(p);
+    note(m.length ? `Nothing was copied: the text of ${m.map(i=>chapterLabel(p,i)).join(", ")} couldn't be loaded. Check your connection and reload the page.` : "All chapters are loaded now. Press Copy whole story again.", m.length>0);
+    return;
+  }
+  const html = richHtml(p, coverJpeg()), text = manuscriptText(p);
   let ok = false;
   const onCopy = ev => { ev.clipboardData.setData("text/html", html); ev.clipboardData.setData("text/plain", text); ev.preventDefault(); ok = true; };
   document.addEventListener("copy", onCopy, {once:true});
   try{ document.execCommand("copy"); }catch{}
   document.removeEventListener("copy", onCopy);
-  const done = ()=>{ $("copy").textContent = "Copied with layout"; setStatus("Copied. Paste into Google Docs, Word, Pages or Notion and the headings, chapters and page breaks come along."); setTimeout(()=>$("copy").textContent="Copy with layout",2000); };
+  const n = p.parts.filter(x=>x?.text).length, all = chCount(p), last = p.parts.map(x=>x?.text||"").filter(Boolean).at(-1)||"";
+  const done = ()=>{
+    copyLabels("Copied"); clearTimeout(copyTimer); copyTimer = setTimeout(()=>copyLabels(), 2500);
+    note(`${n===all ? (all>1 ? `Copied the whole story: all ${all} chapters` : "Copied the whole story") : `Copied ${n} of ${all} chapters (the others aren't written yet)`}, ${totalWords(p).toLocaleString("en-US")} words. Its last words are “…${paraList(last).at(-1).split(/\s+/).slice(-8).join(" ")}”. A long story can take a minute to appear in Google Docs.`);
+  };
+  const refused = ()=>note("Copying isn't allowed here. Use Download Word (.docx) and open it in Google Docs or Word.", true);
   if(ok){ done(); return; }
   if(window.ClipboardItem && navigator.clipboard?.write){
-    navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})})]).then(done)
-      .catch(()=>setStatus("Copying isn't allowed here. Use Download Word (.docx) and open it in Google Docs or Word.","err"));
-  } else setStatus("Copying isn't allowed here. Use Download Word (.docx) and open it in Google Docs or Word.","err");
+    navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})})]).then(done).catch(refused);
+  } else refused();
 });
+$("openCopy").addEventListener("click", ()=>$("copy").click());
+$("openListen").addEventListener("click", ()=>$("listen").click());
+$("openDocx").addEventListener("click", ()=>$("dlDocx").click());
 
 /* minimal .docx writer (stored zip, no compression) */
 const CRC = (()=>{ const t = new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
@@ -2612,7 +2633,7 @@ async function buildDocx(p){
       body.push(para(first?"FirstParagraph":"Normal", t)); first = false;
     }
   });
-  if(isComplete(p)) body.push(para("Kicker", endLabel(p).toUpperCase(), `<w:spacing w:before="720"/>`));
+  if(isComplete(p) && endLabel(p)) body.push(para("Kicker", endLabel(p).toUpperCase(), `<w:spacing w:before="720"/>`));
   return packDocx(plan.title||"Untitled", body, imgBytes, L(p).code);
 }
 function packDocx(title, body, imgBytes, code){
@@ -2654,8 +2675,8 @@ $("dlDocx").addEventListener("click", async ()=>{
     setStatus("Saved as a Word file. Open it in Word or upload it to Google Docs; chapters show up as headings.");
   } catch(e){
     if(e?.code==="declined") return;
-    if(e?.code==="rejected_extension" || e?.code==="extension_not_enabled") setStatus("Word files can't be saved from this view. Use Copy with layout and paste into Google Docs or Word.","err");
-    else setStatus("The download didn't go through. Use Copy with layout instead.","err");
+    if(e?.code==="rejected_extension" || e?.code==="extension_not_enabled") setStatus("Word files can't be saved from this view. Use Copy whole story and paste into Google Docs or Word.","err");
+    else setStatus("The download didn't go through. Use Copy whole story instead.","err");
   }
 });
 $("dl").addEventListener("click", async ()=>{
@@ -2664,8 +2685,8 @@ $("dl").addEventListener("click", async ()=>{
   try{ await downloads.save({filename: slug+".html", data: manuscriptHtml(current)}); setStatus("Saved as a web page you can open in any browser"); }
   catch(e){
     if(e?.code==="rejected_extension" || e?.code==="extension_not_enabled"){
-      try{ await downloads.save({filename: slug+".txt", data: manuscriptText(current)}); setStatus("Saved as plain text"); } catch(e2){ if(e2?.code!=="declined") setStatus("The download didn't go through. Use Copy with layout instead.","err"); }
-    } else if(e?.code!=="declined") setStatus("The download didn't go through. Use Copy with layout instead.","err");
+      try{ await downloads.save({filename: slug+".txt", data: manuscriptText(current)}); setStatus("Saved as plain text"); } catch(e2){ if(e2?.code!=="declined") setStatus("The download didn't go through. Use Copy whole story instead.","err"); }
+    } else if(e?.code!=="declined") setStatus("The download didn't go through. Use Copy whole story instead.","err");
   }
 });
 $("dlCover").addEventListener("click", ()=>{
