@@ -195,7 +195,7 @@ label.upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%
 .pubrow .label{grid-column:1/-1}
 .pubrow .val{font-size:15px;min-width:0;overflow-wrap:anywhere}
 .pubrow .val .tag{display:inline-block;margin:0 6px 6px 0;padding:3px 9px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px}
-.pubrow .val.desc{font-family:var(--prose);font-size:15.5px;line-height:1.6;white-space:pre-line}
+.pubrow .val.desc{font-size:14px;line-height:1.5;color:var(--muted);white-space:pre-line}
 .pubstep{margin:10px 0 0;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);border-top:1px solid var(--line);padding-top:14px}
 .pubrow .label .wc{color:var(--muted)}
 .pubrow .label .wc.bad{color:var(--flag-ink)}
@@ -222,6 +222,7 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
 #truthOut .tmprose{border-top:0;padding-top:16px;margin-top:0}#truthOut .tmprose p{margin:0 0 1em;text-indent:0}
 #truthOut .tmempty{text-align:center;padding:40px 0;color:var(--muted);font-family:var(--prose);font-size:18px}#truthOut .tmempty h2{color:var(--ink)}
 #tmList li{grid-template-columns:minmax(0,1fr) auto}
+#storyEnd{border-top:3px solid var(--ink);border-bottom:1px solid var(--line);margin:56px 0 28px;padding:18px 0;text-align:center}#storyEnd[hidden]{display:none}#storyEnd b{display:block;font-size:19px;line-height:1.3;margin-bottom:12px}#storyEnd .kitrow{justify-content:center}#storyEnd .note{margin:14px auto 0;max-width:52ch}
 .theend{text-align:center;font-family:var(--mono);font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--muted);margin:56px 0 8px}
 </style>
 
@@ -245,7 +246,7 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
     <div id="openNow" hidden>
       <span class="label">Open now</span><b id="openTitle"></b>
       <p class="note" id="openNote" role="status">The form shows this story's settings. Changing them here doesn't change the story.</p>
-      <div class="kitrow"><button type="button" class="btn small" id="openListen">Listen</button><button type="button" class="btn small" id="openCopy">Copy whole story</button><button type="button" class="btn small" id="openDocx">Download Word (.docx)</button><button type="button" class="btn small" id="openGo">Go to the story</button><button type="button" class="btn small" id="openNew">Start a new story</button></div>
+      <div class="kitrow"><button type="button" class="btn small" id="openListen">Listen</button><button type="button" class="btn small" id="openCopy">Copy whole story</button><button type="button" class="btn small" id="openDocx">Download Word (.docx)</button><button type="button" class="btn small" id="openGo">Go to the story</button><button type="button" class="btn small" id="openEnd">Go to the end</button><button type="button" class="btn small" id="openNew">Start a new story</button></div>
     </div>
     <form id="f" novalidate>
       <fieldset>
@@ -503,7 +504,12 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
       <nav class="contents" id="contents" hidden><h3 id="contentsLabel">Contents</h3><ol id="toc"></ol></nav>
       <article class="prose" id="prose"></article>
       <p class="theend" id="theend" hidden>The End</p>
-      <details class="panel" id="review" open hidden>
+      <section id="storyEnd" hidden>
+        <b id="storyEndTitle"></b>
+        <div class="kitrow"><button type="button" class="btn small" id="endCopy">Copy whole story</button><button type="button" class="btn small" id="endDocx">Download Word (.docx)</button></div>
+        <p class="note">Everything below is notes about the story: scores, tags and summaries for publishing forms. It isn't part of the story, so it isn't copied.</p>
+      </section>
+      <details class="panel" id="review" hidden>
         <summary>Story check: what keeps readers reading</summary>
         <div class="panel-body">
           <div class="pubhead"><p class="note">Scores the story on the eight things readers notice: the opening, the storytelling, the characters, the conflict, the emotions, the progression, the pacing and the ending. Each one gets a score out of 10 and one concrete fix.</p>
@@ -511,7 +517,7 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
           <div class="pubgrid" id="revGrid"></div>
         </div>
       </details>
-      <details class="panel" id="gnpub" open hidden>
+      <details class="panel" id="gnpub" hidden>
         <summary>GoodNovel: genre and tags</summary>
         <div class="panel-body">
           <div class="pubhead"><p class="note">For the GoodNovel "Novel Information" screen. Every tag comes from the app's own Style, Character and Setting lists, picked to match this story and the tags readers search most. The priority list is the order to keep if the app limits how many tags you can add.</p>
@@ -519,8 +525,8 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
           <div class="pubgrid" id="gnGrid"></div>
         </div>
       </details>
-      <details class="panel" id="pub" open hidden>
-        <summary>Publishing details: the full NovelSnack form</summary>
+      <details class="panel" id="pub" hidden>
+        <summary>Publishing details: summaries for the NovelSnack form</summary>
         <div class="panel-body">
           <div class="pubhead"><p class="note">Every field matches this story. All three steps of the NovelSnack form, in order. Every option comes from the form's own lists, and every text respects its word limits. Copy them one by one.</p>
             <button type="button" class="btn small" id="pubGen">Generate</button></div>
@@ -1294,6 +1300,9 @@ function render(p){
   $("theend").hidden = !isComplete(p) || !endLabel(p);
   $("theend").textContent = endLabel(p);
   paintMarks(p); earSync();
+  { const n = p.parts.filter(x=>x?.text).length, all = chCount(p);
+    $("storyEnd").hidden = !n || !!p.example;
+    $("storyEndTitle").textContent = isComplete(p) ? `End of the story${all>1?`: all ${all} chapters`:""}, ${totalWords(p).toLocaleString("en-US")} words` : `End of what's written so far: ${n} of ${all} chapters`; }
   renderPublish(p);
   renderReview(p);
   updateTools();
@@ -1327,7 +1336,7 @@ function updateTools(){
   $("again").hidden = busy || !has || p.example;
   $("again").textContent = isMulti(p) ? "Rewrite last chapter" : "Rewrite story";
   $("dl").hidden = $("dlDocx").hidden = busy || !has || !downloads;
-  $("copy").hidden = busy || !has; $("listen").hidden = !has; $("openListen").hidden = !has; $("openCopy").hidden = $("copy").hidden; $("openDocx").hidden = $("dlDocx").hidden;
+  $("copy").hidden = busy || !has; $("listen").hidden = !has; $("openListen").hidden = !has; $("openCopy").hidden = $("copy").hidden; $("openDocx").hidden = $("endDocx").hidden = $("dlDocx").hidden; $("endCopy").hidden = $("copy").hidden; $("openEnd").hidden = !has;
   ["next","rest","clean","again"].forEach(id=>$(id).disabled = !canWork);
   $("go").disabled = busy || !sample || !settingsValid();
   $("tmGo").disabled = busy || !sample; $("tmPick").disabled = busy;
@@ -1822,10 +1831,10 @@ function renderPublish(p){
       + row("sub.main","Main story and ending direction", sb.main, [150,200])
       + row("sub.different","What makes this story different", sb.different, [50,100])
       + (sb.characters||[]).map((c,i)=> row(`sub.characters.${i}`, `Main character ${i+1}${i>1?" (+ Add character)":""}`, c, [100,150])).join("");
-    step3 = row("sub.beginning","The beginning of the story", sb.beginning, [200,300])
+    step3 = row("sub.beginning","Summary of the beginning (for the form)", sb.beginning, [200,300])
       + row("sub.development","Development: story progression", sb.development, [300,500])
       + row("sub.turning","Turning point: major reversal", sb.turning, [200,300])
-      + row("sub.ending","Climax and ending", sb.ending, [200,300]);
+      + row("sub.ending","Summary of the climax and ending (for the form, not the story text)", sb.ending, [200,300]);
   }
   $("pubGrid").innerHTML = `<p class="pubstep">Step 1 · Story info</p>` + step1
     + `<p class="pubstep">Step 2 · Story setup</p>` + (step2 || `<p class="note">${working ? "Writing…" : "Press Regenerate to fill in this step."}</p>`)
@@ -2551,7 +2560,7 @@ function richHtml(p, img){
 }
 // chapters that are written but whose text isn't on this page (a load that was cut short)
 const missingText = p => p.parts.map((x,i)=>x?.done && !x.text?.trim() ? i : -1).filter(i=>i>=0);
-function copyLabels(txt){ $("copy").textContent = txt || "Copy whole story"; $("openCopy").textContent = txt || "Copy whole story"; }
+function copyLabels(txt){ $("copy").textContent = txt || "Copy whole story"; $("openCopy").textContent = $("endCopy").textContent = txt || "Copy whole story"; }
 let copyTimer = 0;
 $("copy").addEventListener("click", async ()=>{
   const p = current, note = (m, bad)=>{ setStatus(m, bad?"err":""); $("openNote").textContent = m; };
@@ -2583,6 +2592,9 @@ $("copy").addEventListener("click", async ()=>{
 $("openCopy").addEventListener("click", ()=>$("copy").click());
 $("openListen").addEventListener("click", ()=>$("listen").click());
 $("openDocx").addEventListener("click", ()=>$("dlDocx").click());
+$("endCopy").addEventListener("click", ()=>$("copy").click());
+$("endDocx").addEventListener("click", ()=>$("dlDocx").click());
+$("openEnd").addEventListener("click", ()=>$("storyEnd").scrollIntoView({block:"end"}));
 
 /* minimal .docx writer (stored zip, no compression) */
 const CRC = (()=>{ const t = new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
