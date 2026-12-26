@@ -319,7 +319,7 @@ main.truth .book,main.truth #tools>:not(#stop),main:not(.truth) #truthOut{displa
         <div class="row2">
           <div class="field">
             <label class="label" for="ending">Ending</label>
-            <select id="ending"><option value="cliffhanger" selected>Cliffhanger</option><option value="closed">Closed</option></select>
+            <select id="ending"><option value="closed" selected>Closed: a real ending</option><option value="cliffhanger">Cliffhanger: for a sequel</option></select>
           </div>
           <div class="field">
             <label class="label" for="pace">Pace</label>
@@ -611,7 +611,7 @@ const PACE_RULES = {
 const paceRules = s => PACE_RULES[s?.pace] || PACE_RULES.balanced;
 const ENDING_RULES = {
   cliffhanger: "Ending: a cliffhanger. The last chapter resolves the main conflict and lands the twist, so the story feels complete, then in its final lines something new and concrete opens a bigger question (a message, a person at the door, an object, a line of dialogue that changes everything) and the story cuts off right there, unresolved.",
-  closed: "Ending: closed. The last chapter resolves the main conflict and lands the twist, and the final image shows how the narrator has changed. No loose threads, no sequel hook."
+  closed: "Ending: closed. This is the end of the whole story, and a reader who closes the book there must feel it is finished. The last chapter resolves the main conflict and lands the twist, answers every question the story raised (who did it, why, what became of each person who matters), and settles the central relationship. Then a short, quiet last scene in ordinary life shows how the narrator has changed, bringing back one object, place or line from the first chapters with a new meaning. No new mystery, letter, message, stranger, relative or threat appears in the last chapter. No sequel hook. The last line is small, concrete and at rest."
 };
 const endingRules = s => s?.ending ? ENDING_RULES[s.ending] || "" : "";
 
@@ -1710,7 +1710,7 @@ function segPrompt(p, i, k, K){
   if(!last) ending = "Stop at a natural paragraph break after the last beat. Don't wrap anything up.";
   else if(finalCh) ending = s.ending==="cliffhanger"
     ? `This is the ending. Pay off the conflict and land the twist in concrete action, without explaining it back to the reader. Then end on a cliffhanger${plan.ending?`: ${plan.ending}`:""}: one new, concrete development in the last lines opens a bigger question, and the story cuts off in the middle of that moment, unresolved. The very last line must leave the reader desperate for more.`
-    : `This is the ending. Land it in a concrete image or action${plan.ending?` (${plan.ending})`:""}, without explaining the twist back to the reader.`;
+    : `This is the end of the whole story, not of an episode. Finish everything that is still open, in scenes, and give each person who matters their last moment. Then land it in a concrete image or action${plan.ending?` (${plan.ending})`:""}, without explaining the twist or the lesson back to the reader. Bring in nothing new: no letter, message, stranger, secret or threat. Never stop in the middle of a scene; the last sentence is complete and at rest.`;
   else ending = `End the chapter on a heavy cliffhanger${cliffKind(ch.cliff_kind)?` (${CLIFF_KINDS[cliffKind(ch.cliff_kind)]})`:""}: ${ch.cliffhanger||"cut away at the worst or most revealing moment"}. Cut away in the middle of that moment, shown in action or dialogue, unresolved. The last line should make it impossible not to turn the page.`;
   return `You are writing ${s.format==="book"?"a novel":"a story"} called "${plan.title}". Language: ${langName(s)}.
 
@@ -2328,6 +2328,35 @@ $("fi").addEventListener("submit", async ev=>{
 });
 
 /* ---------- writing ---------- */
+// A reply can stop short in the middle of a sentence. Ask for the missing end instead of leaving a cut chapter.
+const cutShort = t => /[A-Za-z0-9\u00c0-\u024f,;:]$/.test(String(t||"").trim());
+async function finishCut(p, i, k, K, text, truncated, show){
+  const N = chCount(p), s = p.settings, ch = p.plan?.chapters?.[i] || {};
+  for(let n=0; n<3 && (truncated || cutShort(text)); n++){
+    const goal = k<K ? "Finish the sentence, then the scene, and stop at a natural paragraph break."
+      : i<N-1 ? `Finish the sentence and whatever is still missing from the chapter, then end it${ch.cliffhanger?` on this moment: ${ch.cliffhanger}`:" on its strongest moment"}.`
+      : s.ending==="cliffhanger" ? `Finish the sentence and the story${p.plan?.ending?`. It ends like this: ${p.plan.ending}`:""}.`
+      : `Finish the sentence and the whole story. Leave nothing open and bring in nothing new${p.plan?.ending?`. It ends like this: ${p.plan.ending}`:""}. The last sentence is complete and at rest.`;
+    ctl = new AbortController();
+    const r = await sample(`This passage from chapter ${i+1} of ${N} of "${p.plan?.title||"the story"}" was cut off before its end. Write only what comes next, starting at the exact character where it stops (if it stops inside a word, start with the rest of that word). Don't repeat anything, don't comment. Language: ${langName(s)}. Same first-person voice, same tense, no em dashes.
+
+What this chapter covers: ${ch.summary||""} ${(ch.beats||[]).join(" | ")}
+${goal}
+
+"""${cleanModelText(text).slice(-9000)}"""`, { modelTier:s.tier, cache:false, signal:ctl.signal, onText:({text:x})=>show?.(joinCut(text, x)) });
+    if(!r?.text?.trim()) break;
+    text = joinCut(text, r.text); truncated = !!r.truncated;
+  }
+  return text;
+}
+// "stud" + "ying her shoes" joins as one word; "used to go" + "through my drawers" needs its space: keep what the reply starts with, and add a space unless the first piece is plainly the rest of a word.
+function joinCut(a, b){
+  a = String(a).replace(/\s+$/,""); b = String(b);
+  if(/^\s/.test(b) || !/^[A-Za-z\u00c0-\u024f]/.test(b)) return a + b;
+  const head = (a.match(/[A-Za-z\u00c0-\u024f]+$/)||[""])[0], next = (b.match(/^[A-Za-z\u00c0-\u024f]+/)||[""])[0];
+  return a + (head && /^(ing|ying|ed|er|ers|ly|s|es|tion|ment|ness|ity|ous|ive)$/.test(next) ? "" : " ") + b;
+}
+
 async function writeChapter(p, i){
   p.parts[i] = p.parts[i] || {text:"", segDone:0, done:false, recap:""};
   const part = p.parts[i];
@@ -2343,12 +2372,21 @@ async function writeChapter(p, i){
       const r = await sample(p.import ? importPrompt(p,i,k,K,srcSegs[k-1]) : segPrompt(p,i,k,K), { modelTier:p.settings.tier, cache:false, signal:ctl.signal,
         onText:({text})=>{ part.text = base + sep + text; renderStreamingChapter(p,i); } });
       part.text = base + sep + r.text;
+      if(r.truncated || cutShort(r.text)){
+        storeSave(p,{chapters:[i]});
+        try{ part.text = await finishCut(p, i, k, K, part.text, r.truncated, t=>{ part.text = t; renderStreamingChapter(p,i); }); }
+        catch(e){ throw {code:e?.code, message:e?.message, text:part.text.slice((base+sep).length)}; }
+      }
       part.segDone = k; storeSave(p,{chapters:[i]});
     } catch(e){
       if(e?.text){ part.text = base + sep + e.text; part.segDone = k; } else { part.text = base; }
       if(!part.text && !p.import){ p.parts[i] = undefined; while(p.parts.length && !p.parts[p.parts.length-1]) p.parts.pop(); }  // nothing written: don't leave a stuck "Writing…" chapter
       storeSave(p,{chapters:p.parts[i]?[i]:[]}); if(current===p) render(p); throw e;
     }
+  }
+  if(cutShort(part.text)){   // stopped while its missing end was being written
+    try{ part.text = await finishCut(p, i, K, K, part.text, false, t=>{ part.text = t; renderStreamingChapter(p,i); }); }
+    catch(e){ storeSave(p,{chapters:[i]}); if(current===p) render(p); throw e; }
   }
   part.done = true; storeSave(p,{chapters:[i]}); if(current===p) render(p);
   setProgress((i+1)/N);
