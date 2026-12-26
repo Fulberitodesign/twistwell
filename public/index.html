@@ -2529,20 +2529,20 @@ function richHtml(p, img){
   const out = [];
   if(img) out.push(`<p style="text-align:center;margin:0"><img src="${img}" width="400" height="600" alt="Cover"></p>${PB}`);
   out.push(`<p style="${F}text-align:center;font-size:10pt;letter-spacing:3px;color:#7a6a3a;margin:48pt 0 12pt">${escHtml(kindLabel(p).toUpperCase())}</p>`);
-  out.push(`<h1 style="${F}text-align:center;font-size:30pt;font-weight:bold;margin:0 0 12pt">${escHtml(plan.title||"Untitled")}</h1>`);
+  out.push(`<h1 style="${F}color:#000;text-align:center;font-size:30pt;font-weight:bold;margin:0 0 12pt">${escHtml(plan.title||"Untitled")}</h1>`);
   if(plan.logline) out.push(`<p style="${F}text-align:center;font-style:italic;font-size:13pt;color:#555;margin:0 0 24pt">${escHtml(plan.logline)}</p>`);
   if(isMulti(p)){
-    out.push(PB, `<h2 style="${F}text-align:center;font-size:14pt;letter-spacing:2px;margin:24pt 0 12pt">${escHtml(L(p).contents.toUpperCase())}</h2>`);
-    plan.chapters.forEach((c,i)=>out.push(`<p style="${F}font-size:12pt;margin:0 0 6pt">${escHtml(chapterLabel(p,i))} · ${escHtml(c.title)}</p>`));
+    out.push(PB, `<h2 style="${F}color:#000;text-align:center;font-size:14pt;letter-spacing:2px;margin:24pt 0 12pt">${escHtml(L(p).contents.toUpperCase())}</h2>`);
+    plan.chapters.forEach((c,i)=>out.push(`<p style="${F}font-size:12pt;margin:0 0 6pt;color:#000">${escHtml(chapterLabel(p,i))} · ${escHtml(c.title)}</p>`));
   }
   p.parts.forEach((x,i)=>{
     if(!x?.text) return;
     out.push(PB, `<p style="${F}text-align:center;font-size:10pt;letter-spacing:3px;color:#7a6a3a;margin:36pt 0 6pt">${escHtml(chapterLabel(p,i).toUpperCase())}</p>`);
-    out.push(`<h2 style="${F}text-align:center;font-size:20pt;font-weight:bold;margin:0 0 24pt">${escHtml(plan.chapters?.[i]?.title||"")}</h2>`);
+    out.push(`<h2 style="${F}color:#000;text-align:center;font-size:20pt;font-weight:bold;margin:0 0 24pt">${escHtml(plan.chapters?.[i]?.title||"")}</h2>`);
     let first = true;
     for(const para of paraList(x.text)){
       if(para==="* * *"){ out.push(`<p style="${F}text-align:center;font-size:12pt;margin:12pt 0">${SCENE_MARK}</p>`); first = true; continue; }
-      out.push(`<p style="font-family:Georgia;font-size:12pt;line-height:1.6;margin:0;text-align:justify${first?"":";text-indent:.3in"}">${escHtml(para)}</p>`);
+      out.push(`<p style="color:#000;font-family:Georgia;font-size:12pt;line-height:1.6;margin:0;text-align:justify${first?"":";text-indent:.3in"}">${escHtml(para)}</p>`);
       first = false;
     }
   });
@@ -2607,7 +2607,14 @@ function zip(files){
   return new Blob([...chunks, ...central, new Uint8Array(e.buffer)], {type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
 }
 const xe = s => String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-const docxPara = (style, text, extra="") => `<w:p><w:pPr><w:pStyle w:val="${style}"/>${extra}</w:pPr><w:r><w:t xml:space="preserve">${xe(text)}</w:t></w:r></w:p>`;
+// Look of each style: [indent, alignment, colour, half-point size, bold/italic]. It is also written on every paragraph,
+// because Google Docs mixes up styles that rely on defaults (body text came out gold and without its indent).
+const DOCX_LOOK = { Normal:[360,"both","000000",23,""], FirstParagraph:[0,"both","000000",23,""], Title:[0,"center","000000",60,"<w:b/>"], Subtitle:[0,"center","555555",26,"<w:i/>"], Kicker:[0,"center","7A6A3A",18,""],
+  Heading1:[0,"center","000000",36,"<w:b/>"], TOCHeading:[0,"center","000000",22,""], TOCLine:[0,"left","000000",23,""], SceneBreak:[0,"center","000000",23,""] };
+const docxPara = (style, text, extra="") => {
+  const [ind, jc, color, sz, face] = DOCX_LOOK[style];
+  return `<w:p><w:pPr><w:pStyle w:val="${style}"/>${extra}<w:ind w:firstLine="${ind}"/><w:jc w:val="${jc}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>${face}<w:color w:val="${color}"/><w:sz w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${xe(text)}</w:t></w:r></w:p>`;
+};
 async function buildDocx(p){
   const plan = p.plan||{}, imgUrl = coverJpeg();
   let imgBytes = null;
@@ -2642,15 +2649,15 @@ function packDocx(title, body, imgBytes, code){
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
 <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia" w:eastAsia="Georgia"/><w:sz w:val="23"/><w:lang w:val="${code}" w:eastAsia="${code}"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="324" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
-<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:firstLine="360"/><w:jc w:val="both"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:firstLine="360"/><w:jc w:val="both"/></w:pPr><w:rPr><w:color w:val="000000"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="FirstParagraph"><w:name w:val="First Paragraph"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:firstLine="0"/></w:pPr></w:style>
-<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:ind w:firstLine="0"/><w:spacing w:before="120" w:after="240" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:b/><w:sz w:val="60"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:ind w:firstLine="0"/></w:pPr><w:rPr><w:i/><w:color w:val="555555"/><w:sz w:val="26"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Kicker"><w:name w:val="Chapter Number"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:ind w:firstLine="0"/><w:spacing w:after="120"/></w:pPr><w:rPr><w:caps/><w:spacing w:val="40"/><w:color w:val="7A6A3A"/><w:sz w:val="18"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="FirstParagraph"/><w:qFormat/><w:pPr><w:keepNext/><w:jc w:val="center"/><w:ind w:firstLine="0"/><w:spacing w:after="480" w:line="240" w:lineRule="auto"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="TOCHeading"><w:name w:val="TOC Heading"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:jc w:val="center"/><w:ind w:firstLine="0"/><w:spacing w:before="1440" w:after="360"/></w:pPr><w:rPr><w:caps/><w:spacing w:val="40"/><w:sz w:val="22"/></w:rPr></w:style>
-<w:style w:type="paragraph" w:styleId="TOCLine"><w:name w:val="TOC Line"/><w:basedOn w:val="Normal"/><w:pPr><w:ind w:firstLine="0"/><w:jc w:val="left"/><w:spacing w:after="80"/></w:pPr></w:style>
-<w:style w:type="paragraph" w:styleId="SceneBreak"><w:name w:val="Scene Break"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/><w:ind w:firstLine="0"/><w:spacing w:before="240" w:after="240"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="120" w:after="240" w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0"/><w:jc w:val="center"/></w:pPr><w:rPr><w:b/><w:color w:val="000000"/><w:sz w:val="60"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:firstLine="0"/><w:jc w:val="center"/></w:pPr><w:rPr><w:i/><w:color w:val="555555"/><w:sz w:val="26"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Kicker"><w:name w:val="Chapter Number"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="120"/><w:ind w:firstLine="0"/><w:jc w:val="center"/></w:pPr><w:rPr><w:caps/><w:color w:val="7A6A3A"/><w:spacing w:val="40"/><w:sz w:val="18"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="FirstParagraph"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:after="480" w:line="240" w:lineRule="auto"/><w:ind w:firstLine="0"/><w:jc w:val="center"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="000000"/><w:sz w:val="36"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="TOCHeading"><w:name w:val="TOC Heading"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="1440" w:after="360"/><w:ind w:firstLine="0"/><w:jc w:val="center"/></w:pPr><w:rPr><w:caps/><w:color w:val="000000"/><w:spacing w:val="40"/><w:sz w:val="22"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="TOCLine"><w:name w:val="TOC Line"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/><w:ind w:firstLine="0"/><w:jc w:val="left"/></w:pPr></w:style>
+<w:style w:type="paragraph" w:styleId="SceneBreak"><w:name w:val="Scene Break"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="240" w:after="240"/><w:ind w:firstLine="0"/><w:jc w:val="center"/></w:pPr></w:style>
 </w:styles>`;
   const files = [
     {name:"[Content_Types].xml", data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`},
